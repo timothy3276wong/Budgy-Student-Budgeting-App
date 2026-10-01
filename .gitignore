@@ -1,0 +1,30 @@
+# CMake build output
+backend/build/
+build/
+cmake-build-*/
+
+# Compiled artifacts
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+
+# IDE and operating-system files
+.DS_Store
+.idea/
+.vscode/
+
+# Local runtime data
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
