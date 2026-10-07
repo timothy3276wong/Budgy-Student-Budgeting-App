@@ -1,0 +1,4 @@
+{
+  "name": "budgy-backend",
+  "dependencies": [ "crow", "sqlite3" ]
+}
