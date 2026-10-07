@@ -1,0 +1,890 @@
+.tx-page {
+    /* Create reusable colours that can be used throughout the page */
+    --tx-blue: #2b35d9;
+    --tx-blue-light: #8ec5f5;
+    --tx-pill-bg: #ece6f0;
+    --tx-text: #1d1b20;
+    --tx-muted: #8a8a8a;
+    --tx-border: #e4e4e4;
+
+    /* Add space around the page content */
+    padding: 24px;
+
+    /* Set the font used on the page */
+    font-family: "Poppins", "Inter", system-ui, sans-serif;
+
+    /* Set the main text colour */
+    color: var(--tx-text);
+}
+
+
+.tx-toolbar {
+    /* Put the search bar and button next to each other */
+    display: flex;
+
+    /* Move the contents toward the right side */
+    justify-content: flex-end;
+
+    /* Vertically center the items */
+    align-items: center;
+
+    /* Space between the search bar and button */
+    gap: 28px;
+
+    /* Space below the toolbar */
+    margin-bottom: 28px;
+
+    /* Allow items to move to another line on smaller screens */
+    flex-wrap: wrap;
+}
+
+.tx-search {
+    /* Put the icon and input next to each other */
+    display: flex;
+
+    /* Vertically center them */
+    align-items: center;
+
+    /* Space between the icon and text */
+    gap: 12px;
+
+    /* Light background colour */
+    background: var(--tx-pill-bg);
+
+    /* Make the corners rounded */
+    border-radius: 14px;
+
+    /* Add space inside the search box */
+    padding: 0 18px;
+
+    /* Set the height */
+    height: 50px;
+
+    /* Set the width */
+    width: 285px;
+
+    /* Add a small shadow */
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+
+
+/* Style the actual search input */
+
+.tx-search input {
+    /* Let the input take up the remaining space */
+    flex: 1;
+
+    /* Remove the default border */
+    border: none;
+
+    /* Make the background transparent */
+    background: transparent;
+
+    /* Remove the default outline */
+    outline: none;
+
+    /* Set the text size */
+    font-size: 14px;
+
+    /* Set the text colour */
+    color: var(--tx-text);
+
+    /* Prevent the input from becoming too wide */
+    min-width: 0;
+}
+
+
+/* Colour of the placeholder text */
+
+.tx-search input::placeholder {
+    color: #49454f;
+}
+
+
+/* Search icon colour */
+
+.tx-search-icon {
+    color: #49454f;
+    font-size: 16px;
+}
+
+
+/* Search glass icon */
+
+.tx-search-glass {
+    color: #49454f;
+
+    /* Prevent the icon from shrinking */
+    flex-shrink: 0;
+}
+
+
+
+.tx-add-btn {
+    /* Button background */
+    background: var(--tx-blue);
+
+    /* White text */
+    color: #fff;
+
+    /* Remove default border */
+    border: none;
+
+    /* Rounded corners */
+    border-radius: 10px;
+
+    /* Space inside the button */
+    padding: 0 20px;
+
+    /* Button height */
+    height: 50px;
+
+    /* Text size */
+    font-size: 18px;
+
+    /* Use the same font as the page */
+    font-family: inherit;
+
+    /* Show a pointer when hovering */
+    cursor: pointer;
+
+    /* Small shadow */
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+
+    /* Smooth hover effect */
+    transition: filter 0.15s;
+}
+
+
+/* Make the button slightly brighter when the mouse is over it */
+
+.tx-add-btn:hover {
+    filter: brightness(1.12);
+}
+
+
+
+.tx-filters {
+    /* Put all filter buttons in a row */
+    display: flex;
+
+    /* Allow them to wrap onto another line */
+    flex-wrap: wrap;
+
+    /* Space between the buttons */
+    gap: 22px;
+
+    /* Space below the filters */
+    margin-bottom: 28px;
+}
+
+
+.tx-chip {
+    /* White background */
+    background: #fff;
+
+    /* Remove border */
+    border: none;
+
+    /* Make the button very rounded */
+    border-radius: 999px;
+
+    /* Space inside the button */
+    padding: 10px 24px;
+
+    /* Text size */
+    font-size: 16px;
+
+    /* Use the page font */
+    font-family: inherit;
+
+    /* Text colour */
+    color: var(--tx-text);
+
+    /* Show pointer when hovering */
+    cursor: pointer;
+
+    /* Add shadow */
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+
+    /* Smooth background and colour changes */
+    transition: background 0.15s, color 0.15s;
+}
+
+
+/* Change colour slightly when hovering */
+
+.tx-chip:hover {
+    background: #f3f3f8;
+}
+
+
+/* Style the filter that is currently selected */
+
+.tx-chip.is-active {
+    /* Blue background */
+    background: var(--tx-blue-light);
+
+    /* White text */
+    color: #fff;
+
+    /* Slightly smaller horizontal padding */
+    padding: 10px 16px;
+}
+
+.tx-card {
+    /* White card background */
+    background: #fff;
+
+    /* Rounded corners */
+    border-radius: 8px;
+    /* Add shadow around the card */
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+
+    /* Allow dropdown menus to appear outside the card */
+    overflow: visible;
+}
+
+
+/* "Recent Transactions" heading */
+
+.tx-card-title {
+    /* Remove default margin */
+    margin: 0;
+
+    /* Add space around the heading */
+    padding: 20px 24px 14px;
+
+    /* Heading size */
+    font-size: 17px;
+
+    /* Make the text medium weight */
+    font-weight: 500;
+}
+
+/*transactions Rows*/
+
+.tx-row {
+    /* Use CSS Grid to create columns */
+    display: grid;
+
+    /*
+       Create 4 columns:
+       Transaction | Category | Date | Amount
+    */
+    grid-template-columns: 2.4fr 1fr 1.1fr 1fr;
+
+    /* Vertically center everything */
+    align-items: center;
+
+    /* Space above and below each row */
+    padding: 0 24px;
+
+    /* Minimum height of each row */
+    min-height: 54px;
+
+    /* Add a line between rows */
+    border-bottom: 1px solid var(--tx-border);
+
+    /* Space on the left and right */
+    margin: 0 18px;
+
+    /* Override the horizontal padding */
+    padding: 0 6px;
+}
+
+
+
+
+.tx-row--head {
+    /* Light grey background */
+    background: #f5f5f5;
+    /* Grey text */
+    color: var(--tx-muted);
+    /* Slightly smaller text */
+    font-size: 15px;
+    /* Header is shorter than normal rows */
+    min-height: 44px;
+    /* Remove side margin */
+    margin: 0;
+
+    /* Add custom horizontal padding */
+    padding: 0 30px 0 34px;
+
+    /* Header does not need a bottom border */
+    border-bottom: none;
+}
+
+
+/* Put numbers/text on the right */
+
+.tx-right {
+    text-align: right;
+}
+/* Transaction name */
+
+.tx-name {
+    font-size: 15px;
+
+    /* Add a little extra space on the left */
+    padding-left: 14px;
+}
+
+
+/* Transaction date */
+
+
+
+
+.tx-date {
+    /* Use muted grey */
+    color: var(--tx-muted);
+
+    font-size: 15px;
+}
+
+
+/* Transaction amount */
+
+.tx-amount {
+    /* Use a monospace font so numbers line up nicely */
+    font-family: "JetBrains Mono", "Courier New", monospace;
+
+    /* Make the amount bold */
+    font-weight: 600;
+
+    font-size: 15px;
+}
+
+
+/* Negative amounts = red */
+
+.tx-amount.is-neg {
+    color: #e5484d;
+}
+
+
+/* Positive amounts = green */
+
+.tx-amount.is-pos {
+    color: #3ccf4e;
+}
+
+
+/* Message shown when no transactions are found */
+
+.tx-empty {
+    text-align: center;
+
+    /* Grey text */
+    color: var(--tx-muted);
+
+    /* Add vertical space */
+    padding: 32px 0;
+
+    margin: 0;
+}
+
+
+
+.tx-cat--groceries {
+    --cat: #4ccd7a;
+}
+
+.tx-cat--housing {
+    --cat: #5b7cff;
+}
+
+.tx-cat--expenses {
+    --cat: #ff9f2e;
+}
+
+.tx-cat--income {
+    --cat: #9b6cff;
+}
+
+.tx-cat--fees {
+    --cat: #e0559a;
+}
+
+
+
+.tx-cat-select {
+    /* Needed so the dropdown can be positioned relative to this */
+    position: relative;
+
+    /* Keep the element sized to its content */
+    display: inline-block;
+}
+
+
+/* Category button */
+
+.tx-cat {
+    /* Put category text and arrow next to each other */
+    display: inline-flex;
+
+    /* Vertically center them */
+    align-items: center;
+
+    /* Space between text and arrow */
+    gap: 6px;
+
+    /* Transparent background */
+    background: transparent;
+
+    /* Invisible border by default */
+    border: 1px solid transparent;
+
+    /* Make it pill-shaped */
+    border-radius: 999px;
+
+    /* Space inside the button */
+    padding: 4px 8px;
+
+    /* Move slightly to the left */
+    margin-left: -8px;
+
+    /* Use the page font */
+    font-family: inherit;
+
+    /* Text size */
+    font-size: 14px;
+
+    /* Bold category text */
+    font-weight: 600;
+
+    /* Use the category's colour */
+    color: var(--cat);
+
+    /* Show pointer */
+    cursor: pointer;
+
+    /* Smooth hover effect */
+    transition: background 0.15s, border-color 0.15s;
+}
+
+
+/*
+   When the category is hovered or opened:
+   give it a light background and border
+*/
+
+.tx-cat:hover,
+.tx-cat[aria-expanded="true"] {
+    background: color-mix(in srgb, var(--cat) 12%, transparent);
+    border-color: color-mix(in srgb, var(--cat) 40%, transparent);
+}
+
+
+/* Hide the arrow by default */
+
+.tx-cat-caret {
+    font-size: 11px;
+    opacity: 0;
+
+    /* Smoothly show/hide it */
+    transition: opacity 0.15s;
+}
+
+
+/* Show the arrow when hovering */
+
+.tx-cat:hover .tx-cat-caret,
+.tx-cat[aria-expanded="true"] .tx-cat-caret {
+    opacity: 1;
+}
+
+
+
+.tx-cat-menu {
+    /* Position the menu below the category button */
+    position: absolute;
+
+    top: calc(100% + 6px);
+
+    left: -8px;
+
+    /* Put the menu above other elements */
+    z-index: 20;
+
+    /* Remove default list styling */
+    list-style: none;
+
+    margin: 0;
+    padding: 6px;
+
+    /* Minimum width */
+    min-width: 170px;
+
+    /* White background */
+    background: #fff;
+
+    /* Rounded corners */
+    border-radius: 10px;
+
+    /* Shadow around the menu */
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+
+/* Each option inside the dropdown */
+
+.tx-cat-option {
+    /* Put the dot, text, and checkmark in a row */
+    display: flex;
+
+    /* Vertically center them */
+    align-items: center;
+
+    /* Space between items */
+    gap: 10px;
+
+    /* Fill the width of the dropdown */
+    width: 100%;
+
+    /* No background by default */
+    background: none;
+
+    /* Remove border */
+    border: none;
+
+    /* Rounded corners */
+    border-radius: 6px;
+
+    /* Space inside the button */
+    padding: 8px 10px;
+
+    /* Use page font */
+    font-family: inherit;
+
+    font-size: 14px;
+
+    color: var(--tx-text);
+
+    /* Align text to the left */
+    text-align: left;
+
+    cursor: pointer;
+}
+
+
+/* Give dropdown option a grey background when hovered */
+
+.tx-cat-option:hover {
+    background: #f1f1f6;
+}
+
+
+/* Make the currently selected option bold */
+
+.tx-cat-option.is-active {
+    font-weight: 600;
+}
+
+
+/* Small coloured circle beside each category */
+
+.tx-dot {
+    width: 10px;
+    height: 10px;
+
+    /* Turn square into a circle */
+    border-radius: 50%;
+
+    /* Use the category colour */
+    background: var(--cat);
+
+    /* Prevent the dot from shrinking */
+    flex-shrink: 0;
+}
+
+
+/* Put the checkmark on the far right */
+
+.tx-check {
+    margin-left: auto;
+    color: var(--tx-blue);
+}
+
+
+.tx-footer {
+    /* Put text and buttons on opposite sides */
+    display: flex;
+
+    justify-content: space-between;
+
+    /* Vertically center them */
+    align-items: center;
+
+    /* Light grey background */
+    background: #f5f5f5;
+
+    /* Add space inside */
+    padding: 14px 24px;
+
+    /* Grey text */
+    color: var(--tx-muted);
+
+    font-size: 15px;
+
+    /* Round only the bottom corners */
+    border-radius: 0 0 8px 8px;
+}
+
+
+/* Put Back and Next buttons next to each other */
+
+.tx-pager {
+    display: flex;
+    gap: 22px;
+}
+
+
+
+.tx-pager button {
+    background: #fff;
+
+    border: none;
+
+    border-radius: 6px;
+
+    padding: 8px 18px;
+
+    font-family: inherit;
+    font-size: 14px;
+
+    color: var(--tx-text);
+
+    cursor: pointer;
+
+    /* Small shadow */
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+
+/* Style a disabled pagination button */
+
+.tx-pager button:disabled {
+    color: #bdbdbd;
+
+    /* Don't show pointer because it cannot be clicked */
+    cursor: default;
+}
+
+
+
+.tx-modal-backdrop {
+    
+    position: fixed;
+
+    /* Cover the entire screen */
+    inset: 0;
+
+    /* Dark transparent background behind the popup */
+    background: rgba(20, 22, 60, 0.45);
+
+    /* Use grid to easily center the popup */
+    display: grid;
+
+    place-items: center;
+
+    /* Put the popup above everything else */
+    z-index: 100;
+
+    /* Add space around the popup on small screens */
+    padding: 16px;
+}
+
+
+/* The actual popup */
+
+.tx-modal {
+    /* White popup */
+    background: #fff;
+
+    /* Rounded corners */
+    border-radius: 14px;
+
+    /* Space inside the popup */
+    padding: 24px;
+
+    /* Take up the full available width */
+    width: 100%;
+
+    /* But don't become wider than 440px */
+    max-width: 440px;
+
+    /* Stack the form elements vertically */
+    display: flex;
+    flex-direction: column;
+
+    /* Space between form elements */
+    gap: 14px;
+
+    /* Use the page font */
+    font-family: "Poppins", "Inter", system-ui, sans-serif;
+}
+
+
+/* Modal heading */
+
+.tx-modal h2 {
+    margin: 0 0 4px;
+
+    font-size: 20px;
+
+    font-weight: 600;
+}
+
+
+/* Labels inside the modal */
+
+.tx-modal label {
+    /* Put label text above its input */
+    display: flex;
+    flex-direction: column;
+
+    /* Space between label and input */
+    gap: 6px;
+
+    /* Small label text */
+    font-size: 13px;
+
+    color: #555;
+
+    /* Allow multiple inputs to share the row */
+    flex: 1;
+}
+
+
+/* Style inputs and dropdowns */
+
+.tx-modal input,
+.tx-modal select {
+    border: 1px solid #d6d6de;
+
+    border-radius: 8px;
+
+    padding: 9px 10px;
+
+    font-family: inherit;
+
+    font-size: 14px;
+}
+
+
+/* Change the input when the user clicks it */
+
+.tx-modal input:focus,
+.tx-modal select:focus {
+    /* Add a blue outline */
+    outline: 2px solid var(--tx-blue, #2b35d9);
+
+    /* Remove the normal border */
+    border-color: transparent;
+}
+
+
+/* Put two form fields next to each other */
+
+.tx-modal-row {
+    display: flex;
+    gap: 12px;
+}
+
+
+/* Error message */
+
+.tx-modal-error {
+    color: #e5484d;
+
+    font-size: 13px;
+
+    margin: 0;
+}
+
+
+/* Put Cancel and Add buttons on the right */
+
+.tx-modal-actions {
+    display: flex;
+
+    justify-content: flex-end;
+
+    gap: 10px;
+
+    margin-top: 6px;
+}
+
+
+/* Change the Add button specifically inside the modal */
+
+.tx-modal .tx-add-btn {
+    height: 40px;
+    font-size: 15px;
+
+    background: #2b35d9;
+}
+
+
+/* Cancel button */
+
+.tx-btn-secondary {
+    background: #f1f1f6;
+
+    border: none;
+
+    border-radius: 10px;
+
+    padding: 0 18px;
+
+    height: 40px;
+
+    font-family: inherit;
+
+    font-size: 15px;
+
+    cursor: pointer;
+}
+
+
+@media (max-width: 760px) {
+
+    /* Make the toolbar stretch across the screen */
+    .tx-toolbar {
+        justify-content: stretch;
+    }
+
+    /* Make search bar full width */
+    .tx-search {
+        width: 100%;
+    }
+
+    /* Make Add button full width */
+    .tx-add-btn {
+        width: 100%;
+    }
+
+    /* Reduce the spacing between filters */
+    .tx-filters {
+        gap: 10px;
+    }
+
+    /*
+       On smaller screens, use 3 columns instead of 4
+       because there isn't enough space
+    */
+    .tx-row {
+        grid-template-columns: 1.6fr 1fr 1fr;
+    }
+
+    /*
+       Hide the Date column on smaller screens
+       to make everything fit
+    */
+    .tx-row .tx-date,
+    .tx-row--head span:nth-child(3) {
+        display: none;
+    }
+}
