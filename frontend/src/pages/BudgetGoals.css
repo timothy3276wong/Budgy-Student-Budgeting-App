@@ -1,3 +1,6 @@
+.bg-page { border: 3px solid red; }
+
+
 .bg-page {
     display: flex;
     flex-direction: column;
@@ -57,4 +60,25 @@
     background: white;
     border-radius: 10px;
     padding: 20px;
-    box-sha
+    box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.12);
+}
+
+.bg-card-title {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.bg-overview-row,
+.bg-overrview-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.bg-total {
+    font-family: "Roboto Mono", "courier new", monospace;
+    font-size: 28px;
+    margin:0;
+}
