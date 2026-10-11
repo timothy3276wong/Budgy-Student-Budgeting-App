@@ -1,4 +1,5 @@
 import Layout from "../components/Layout.jsx";
+import "./StudentHub.css";
 
 function StudentHub() {
     return (
