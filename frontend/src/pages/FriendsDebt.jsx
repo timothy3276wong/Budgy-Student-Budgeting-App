@@ -1,4 +1,5 @@
 import Layout from "../components/Layout.jsx";
+import "./FriendsDebt.css";
 
 function FriendsDebt() {
     return (

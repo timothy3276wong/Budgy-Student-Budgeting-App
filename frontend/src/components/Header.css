@@ -1,0 +1,35 @@
+/* Universal header */
+
+.header {
+    height: 120px;
+    padding: 0 40px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    background-color: white;
+
+    border-bottom: 1px solid #d1d5db;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.header h1 {
+    margin: 0;
+    font-size: 34px;
+    font-weight: 400;
+    color: #111827;
+}
+
+
+/* Temporary profile icon */
+
+.profile-placeholder {
+    width: 55px;
+    height: 55px;
+
+    border-radius: 50%;
+
+    background-color: #e5e7eb;
+    border: 2px solid #d1d5db;
+}
