@@ -8,6 +8,8 @@ import BudgetGoals from "./pages/BudgetGoals.jsx";
 import StudentHub from "./pages/StudentHub.jsx";
 import FriendsDebt from "./pages/FriendsDebt.jsx";
 import BudgetWrapped from "./pages/BudgetWrapped.jsx";
+import Login from "./pages/Login.jsx";
+import CreateAccount from "./pages/CreateAccount.jsx";
 
 function App() {
     return (
@@ -21,6 +23,8 @@ function App() {
                 <Route path="/student-hub" element={<StudentHub />} />
                 <Route path="/friends-debt" element={<FriendsDebt />} />
                 <Route path="/budget-wrapped" element={<BudgetWrapped />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/create-account" element={<CreateAccount />} />
             </Routes>
         </BrowserRouter>
     );
