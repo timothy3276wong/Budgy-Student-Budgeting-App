@@ -1,0 +1,4 @@
+/* Dashboard page */
+QWidget#dashboardPage {
+    background-color: #ffffff;
+}

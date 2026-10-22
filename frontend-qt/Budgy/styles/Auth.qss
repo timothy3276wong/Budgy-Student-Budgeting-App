@@ -1,0 +1,78 @@
+
+/* Login and Create Account page */
+QWidget#authPage {
+    background-color: #172554;
+    font-family: "Segoe UI";
+    font-size: 14px;
+    color: #111827;
+}
+
+/* White authentication card */
+QFrame#authCard {
+    background-color: #ffffff;
+    border-radius: 16px;
+}
+
+/* Budgy branding */
+QLabel#authTitle {
+    color: #172554;
+    font-size: 34px;
+    font-weight: bold;
+}
+
+/* Headings */
+QLabel#authHeading {
+    color: #111827;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+/* Field labels */
+QLabel#fieldLabel {
+    color: #111827;
+    font-size: 14px;
+}
+
+/* Input fields */
+QLineEdit {
+    background-color: #ffffff;
+    color: #111827;
+    selection-background-color: #172554;
+    selection-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 12px;
+}
+
+/* Input focus */
+QLineEdit:focus {
+    border: 2px solid #2563eb;
+}
+
+/* Login and Create Account buttons */
+QPushButton#primaryButton {
+    background-color: #172554;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+}
+
+QPushButton#primaryButton:hover {
+    background-color: #1e3a8a;
+}
+
+/* Navigation links */
+QPushButton#authLink {
+    background-color: transparent;
+    color: #172554;
+    border: none;
+    font-weight: bold;
+    text-align: left;
+}
+
+/* Error messages */
+QLabel#authError {
+    color: #b91c1c;
+    font-size: 14px;
+}

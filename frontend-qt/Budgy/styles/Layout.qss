@@ -1,0 +1,15 @@
+
+/* Overall application layout */
+QWidget#appLayout {
+    background-color: #ffffff;
+}
+
+/* Main page area */
+QWidget#appMain {
+    background-color: #ffffff;
+}
+
+/* Page-specific content container */
+QWidget#appContent {
+    background-color: #ffffff;
+}
