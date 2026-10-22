@@ -1,6 +1,7 @@
 # CMake build output
 backend/build/
 build/
+build-*/
 cmake-build-*/
 
 # Compiled artifacts
