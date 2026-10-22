@@ -17,6 +17,11 @@ cmake-build-*/
 .idea/
 .vscode/
 
+# Qt Creator local configuration
+.qtcreator/
+*.pro.user
+*.pro.user.*
+
 # Local runtime data
 *.db
 *.db-shm

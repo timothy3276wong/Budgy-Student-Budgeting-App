@@ -1,0 +1,396 @@
+
+/*
+ * Budgy - Transactions Page
+ * Qt Widgets Stylesheet
+ *
+ * Based on the original React Transactions.css
+ *
+ * Main blue:      #2b35d9
+ * Light blue:     #8ec5f5
+ * Text:           #1d1b20
+ * Muted text:     #8a8a8a
+ * Border:         #e4e4e4
+ */
+
+
+/* =========================================
+   TRANSACTIONS PAGE
+   ========================================= */
+
+QWidget#transactionsPage {
+    background-color: #ffffff;
+    color: #1d1b20;
+    font-family: "Poppins";
+    font-size: 14px;
+}
+
+
+/* =========================================
+   SEARCH BAR
+   ========================================= */
+
+QLineEdit#txSearch {
+    background-color: #ece6f0;
+    color: #1d1b20;
+
+    border: none;
+    border-radius: 14px;
+
+    padding: 0 18px;
+
+    font-family: "Poppins";
+    font-size: 14px;
+}
+
+QLineEdit#txSearch:focus {
+    border: 1px solid #8ec5f5;
+}
+
+
+/* =========================================
+   ADD TRANSACTION BUTTON
+   ========================================= */
+
+QPushButton#txAddButton {
+    background-color: #2b35d9;
+    color: #ffffff;
+
+    border: none;
+    border-radius: 10px;
+
+    padding: 0 20px;
+
+    font-family: "Poppins";
+    font-size: 18px;
+}
+
+QPushButton#txAddButton:hover {
+    background-color: #434cf0;
+}
+
+QPushButton#txAddButton:pressed {
+    background-color: #222bb5;
+}
+
+
+/* =========================================
+   CATEGORY FILTER BUTTONS
+   ========================================= */
+
+QPushButton#txFilter {
+    background-color: #ffffff;
+    color: #1d1b20;
+
+    border: none;
+    border-radius: 20px;
+
+    padding: 10px 18px;
+
+    font-family: "Poppins";
+    font-size: 16px;
+}
+
+QPushButton#txFilter:hover {
+    background-color: #f3f3f8;
+}
+
+QPushButton#txFilter[active="true"] {
+    background-color: #8ec5f5;
+    color: #ffffff;
+
+    padding: 10px 16px;
+}
+
+
+/* =========================================
+   RECENT TRANSACTIONS CARD
+   ========================================= */
+
+QFrame#txCard {
+    background-color: #ffffff;
+
+    border: 1px solid #e4e4e4;
+    border-radius: 8px;
+}
+
+QLabel#txCardTitle {
+    background-color: #ffffff;
+    color: #1d1b20;
+
+    border: none;
+
+    padding: 20px 24px 14px;
+
+    font-family: "Poppins";
+    font-size: 17px;
+    font-weight: 500;
+}
+
+
+/* =========================================
+   TRANSACTION TABLE
+   ========================================= */
+
+QTableWidget#txTable {
+    background-color: #ffffff;
+    alternate-background-color: #ffffff;
+
+    color: #1d1b20;
+
+    border: none;
+    gridline-color: #e4e4e4;
+
+    font-family: "Poppins";
+    font-size: 15px;
+
+    selection-background-color: #ffffff;
+    selection-color: #1d1b20;
+}
+
+QTableWidget#txTable::item {
+    background-color: #ffffff;
+    color: #1d1b20;
+
+    border-bottom: 1px solid #e4e4e4;
+
+    padding: 0 10px;
+}
+
+QTableWidget#txTable QHeaderView::section {
+    background-color: #f5f5f5;
+    color: #8a8a8a;
+
+    border: none;
+
+    padding: 0 14px;
+
+    font-family: "Poppins";
+    font-size: 15px;
+    font-weight: normal;
+}
+
+QTableWidget#txTable QTableCornerButton::section {
+    background-color: #f5f5f5;
+    border: none;
+}
+
+
+/* =========================================
+   CATEGORY DROPDOWN
+   ========================================= */
+
+QComboBox#txCategory {
+    background-color: transparent;
+    color: #1d1b20;
+
+    border: 1px solid transparent;
+    border-radius: 16px;
+
+    padding: 4px 10px;
+
+    font-family: "Poppins";
+    font-size: 14px;
+    font-weight: 600;
+}
+
+QComboBox#txCategory:hover {
+    background-color: #f3f3f8;
+    border: 1px solid #e4e4e4;
+}
+
+QComboBox#txCategory::drop-down {
+    border: none;
+    width: 18px;
+}
+
+QComboBox#txCategory QAbstractItemView {
+    background-color: #ffffff;
+    color: #1d1b20;
+
+    border: 1px solid #e4e4e4;
+
+    selection-background-color: #f1f1f6;
+    selection-color: #1d1b20;
+
+    padding: 6px;
+    outline: none;
+}
+
+
+/* =========================================
+   PAGINATION FOOTER
+   ========================================= */
+
+QWidget#txFooter {
+    background-color: #f5f5f5;
+    border: none;
+}
+
+QLabel#txPagination {
+    background-color: transparent;
+    color: #8a8a8a;
+
+    font-family: "Poppins";
+    font-size: 15px;
+}
+
+QPushButton#txPagerButton {
+    background-color: #ffffff;
+    color: #1d1b20;
+
+    border: none;
+    border-radius: 6px;
+
+    padding: 8px 18px;
+
+    font-family: "Poppins";
+    font-size: 14px;
+}
+
+QPushButton#txPagerButton:hover {
+    background-color: #ece6f0;
+}
+
+QPushButton#txPagerButton:disabled {
+    background-color: #ffffff;
+    color: #bdbdbd;
+}
+
+
+/* =========================================
+   ADD TRANSACTION MODAL
+   ========================================= */
+
+QDialog#txModal {
+    background-color: #ffffff;
+    color: #1d1b20;
+
+    font-family: "Poppins";
+    font-size: 14px;
+}
+
+QLabel#txModalHeading {
+    background-color: transparent;
+    color: #1d1b20;
+
+    font-family: "Poppins";
+    font-size: 20px;
+    font-weight: 600;
+}
+
+QDialog#txModal QLabel {
+    background-color: transparent;
+    color: #555555;
+
+    font-family: "Poppins";
+    font-size: 13px;
+}
+
+QLabel#txModalError {
+    color: #e5484d;
+    font-family: "Poppins";
+    font-size: 13px;
+}
+
+QDialog#txModal QLineEdit,
+QDialog#txModal QComboBox,
+QDialog#txModal QDateEdit,
+QDialog#txModal QDoubleSpinBox {
+    background-color: #ffffff;
+    color: #1d1b20;
+
+    border: 1px solid #d6d6de;
+    border-radius: 8px;
+
+    padding: 9px 10px;
+
+    font-family: "Poppins";
+    font-size: 14px;
+}
+
+QDialog#txModal QLineEdit:focus,
+QDialog#txModal QComboBox:focus,
+QDialog#txModal QDateEdit:focus,
+QDialog#txModal QDoubleSpinBox:focus {
+    border: 2px solid #2b35d9;
+}
+
+QDialog#txModal QComboBox::drop-down,
+QDialog#txModal QDateEdit::drop-down {
+    border: none;
+    width: 20px;
+}
+
+
+/* Fix invisible dropdown options in Add Transaction modal */
+
+QDialog#txModal QComboBox QAbstractItemView {
+    background-color: #ffffff;
+    color: #1d1b20;
+
+    selection-background-color: #ece6f0;
+    selection-color: #1d1b20;
+
+    border: 1px solid #d6d6de;
+    outline: none;
+
+    font-family: "Poppins";
+    font-size: 14px;
+}
+
+QDialog#txModal QComboBox QAbstractItemView::item {
+    background-color: #ffffff;
+    color: #1d1b20;
+
+    min-height: 32px;
+    padding: 6px 10px;
+}
+
+QDialog#txModal QComboBox QAbstractItemView::item:selected {
+    background-color: #ece6f0;
+    color: #1d1b20;
+}
+
+
+
+/* =========================================
+   MODAL BUTTONS
+   ========================================= */
+
+QDialog#txModal QPushButton#txAddButton {
+    background-color: #2b35d9;
+    color: #ffffff;
+
+    border: none;
+    border-radius: 10px;
+
+    padding: 0 18px;
+
+    min-height: 40px;
+
+    font-family: "Poppins";
+    font-size: 15px;
+}
+
+QDialog#txModal QPushButton#txAddButton:hover {
+    background-color: #434cf0;
+}
+
+QPushButton#txCancelButton {
+    background-color: #f1f1f6;
+    color: #1d1b20;
+
+    border: none;
+    border-radius: 10px;
+
+    padding: 0 18px;
+
+    min-height: 40px;
+
+    font-family: "Poppins";
+    font-size: 15px;
+}
+
+QPushButton#txCancelButton:hover {
+    background-color: #e4e4e9;
+}
