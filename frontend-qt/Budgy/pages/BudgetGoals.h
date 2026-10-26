@@ -10,7 +10,8 @@ struct BudgetCategory
 {
     int id;
     QString name;
-    double budget;
+    double budget;   // amount spent so far
+    double limit;    // monthly limit for this category
     QString color;
 };
 
@@ -29,6 +30,7 @@ private:
     void loadSampleCategories();
     double calculateTotalSpent() const;
     QString formatCurrency(double amount) const;
+    QWidget *createCategoryRow(const BudgetCategory &category);
 };
 
 #endif // BUDGETGOALS_H

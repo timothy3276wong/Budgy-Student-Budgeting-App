@@ -1,6 +1,5 @@
-
 #include "BudgetGoals.h"
-
+#include <QPainterPath>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -20,12 +19,12 @@ public:
         const QVector<BudgetCategory> &categories,
         double monthlyBudget,
         QWidget *parent = nullptr
-    )
+        )
         : QWidget(parent),
-          categories(categories),
-          monthlyBudget(monthlyBudget)
+        categories(categories),
+        monthlyBudget(monthlyBudget)
     {
-        setFixedHeight(24);
+        setFixedHeight(16);
         setMinimumWidth(200);
     }
 
@@ -38,30 +37,25 @@ protected:
         painter.setRenderHint(QPainter::Antialiasing);
 
         double total = 0.0;
-
-        for (const BudgetCategory &category : categories) {
+        for (const BudgetCategory &category : categories)
             total += category.budget;
-        }
 
         double barTotal = qMax(monthlyBudget, total);
-
-        if (barTotal <= 0.0) {
+        if (barTotal <= 0.0)
             return;
-        }
 
-        // Background represents unused budget
-        painter.fillRect(rect(), QColor("#ece6f0"));
+        // Pill shape
+        QPainterPath clip;
+        clip.addRoundedRect(rect(), height() / 2.0, height() / 2.0);
+        painter.setClipPath(clip);
+
+        // Grey background = unused budget
+        painter.fillRect(rect(), QColor("#eeeeee"));
 
         double x = 0.0;
-
         for (const BudgetCategory &category : categories) {
-            double segmentWidth =
-                (category.budget / barTotal) * width();
-
-            QRectF segment(x, 0, segmentWidth, height());
-
-            painter.fillRect(segment, QColor(category.color));
-
+            double segmentWidth = (category.budget / barTotal) * width();
+            painter.fillRect(QRectF(x, 0, segmentWidth, height()), QColor(category.color));
             x += segmentWidth;
         }
     }
@@ -71,6 +65,46 @@ private:
     double monthlyBudget;
 };
 
+// Draws one category's progress bar (spent vs. limit)
+class CategoryProgressBar : public QWidget
+{
+public:
+    CategoryProgressBar(double spent, double limit, const QColor &color, QWidget *parent = nullptr)
+        : QWidget(parent), spent(spent), limit(limit), color(color)
+    {
+        setFixedHeight(12);
+        setMinimumWidth(200);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        Q_UNUSED(event);
+
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+
+        double radius = height() / 2.0;
+
+        // Grey track
+        painter.setBrush(QColor("#eeeeee"));
+        painter.drawRoundedRect(rect(), radius, radius);
+
+        if (limit <= 0.0)
+            return;
+
+        // Coloured fill, capped at 100%
+        double fraction = qMin(spent / limit, 1.0);
+        painter.setBrush(color);
+        painter.drawRoundedRect(QRectF(0, 0, width() * fraction, height()), radius, radius);
+    }
+
+private:
+    double spent;
+    double limit;
+    QColor color;
+};
 // Budget & Goals page
 BudgetGoals::BudgetGoals(QWidget *parent)
     : QWidget(parent)
@@ -85,10 +119,11 @@ BudgetGoals::BudgetGoals(QWidget *parent)
 void BudgetGoals::loadSampleCategories()
 {
     categories = {
-        {1, "Housing/Rent", 800.0, "blue"},
-        {2, "Groceries", 300.0, "green"},
-        {3, "Utilities", 150.0, "orange"},
-        {4, "Personal", 200.0, "purple"}
+        // id, name, spent, limit, color
+        {1, "Rent and Housing", 850.0, 850.0, "#6b7cf6"},
+        {2, "Groceries",        250.0, 300.0, "#ff6fae"},
+        {3, "Utilities",         30.0, 100.0, "#fdab5c"},
+        {4, "Entertainment",    140.0, 100.0, "#e46ef5"}
     };
 }
 
@@ -111,7 +146,49 @@ QString BudgetGoals::formatCurrency(double amount) const
 
     return "$" + locale.toString(amount, 'f', 2);
 }
+// Builds one row in the Spending Categories card
+QWidget *BudgetGoals::createCategoryRow(const BudgetCategory &category)
+{
+    QWidget *row = new QWidget();
+    QVBoxLayout *layout = new QVBoxLayout(row);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(8);
 
+    // Name (left) and amount (right)
+    QHBoxLayout *header = new QHBoxLayout();
+
+    QLabel *name = new QLabel(category.name, row);
+    name->setObjectName("bgCategoryName");
+    name->setStyleSheet(QString("color: %1;").arg(category.color));
+
+    QLabel *amount = new QLabel(
+        QString("%1<span style='font-size:11px; color:#999999;'> / %2</span>")
+            .arg(formatCurrency(category.budget), formatCurrency(category.limit)),
+        row
+        );
+    amount->setObjectName("bgCategoryAmount");
+
+    header->addWidget(name);
+    header->addStretch();
+    header->addWidget(amount);
+    layout->addLayout(header);
+
+    // Progress bar
+    layout->addWidget(new CategoryProgressBar(
+        category.budget, category.limit, QColor(category.color), row));
+
+    // "Over Budget By $X" note
+    if (category.budget > category.limit) {
+        QLabel *note = new QLabel(
+            "Over Budget By " + formatCurrency(category.budget - category.limit), row);
+        note->setObjectName("bgCategoryNote");
+        note->setStyleSheet(QString("color: %1;").arg(category.color));
+        note->setAlignment(Qt::AlignRight);
+        layout->addWidget(note);
+    }
+
+    return row;
+}
 // Build the page interface
 void BudgetGoals::setupUI()
 {
@@ -122,7 +199,7 @@ void BudgetGoals::setupUI()
     // Limit content width like React's max-width: 760px
     QWidget *content = new QWidget(this);
     content->setObjectName("bgContent");
-    content->setMaximumWidth(760);
+
 
     QVBoxLayout *contentLayout = new QVBoxLayout(content);
     contentLayout->setContentsMargins(0, 0, 0, 0);
@@ -182,25 +259,39 @@ void BudgetGoals::setupUI()
     // Spending summary
     QHBoxLayout *overviewRow = new QHBoxLayout();
 
-    QLabel *spendingLabel = new QLabel(
-        "Total Spending", chartCard
-    );
+    QVBoxLayout *totalsColumn = new QVBoxLayout();
+    totalsColumn->setSpacing(4);
+
+    QLabel *spendingLabel = new QLabel("Total Spending", chartCard);
     spendingLabel->setObjectName("bgLabel");
 
+    double totalSpent = calculateTotalSpent();
+
     QLabel *totalLabel = new QLabel(
-        formatCurrency(calculateTotalSpent())
-        + " / "
-        + formatCurrency(monthlyBudget),
+        formatCurrency(totalSpent) + " / " + formatCurrency(monthlyBudget),
         chartCard
-    );
+        );
     totalLabel->setObjectName("bgTotal");
 
-    overviewRow->addWidget(spendingLabel);
+    totalsColumn->addWidget(spendingLabel);
+    totalsColumn->addWidget(totalLabel);
+
+    double remainder = monthlyBudget - totalSpent;
+    bool overBudget = remainder < 0;
+
+    QLabel *badge = new QLabel(
+        overBudget
+            ? formatCurrency(-remainder) + " Over Budget"
+            : formatCurrency(remainder) + " Remaining",
+        chartCard
+        );
+    badge->setObjectName(overBudget ? "bgBadgeOver" : "bgBadge");
+
+    overviewRow->addLayout(totalsColumn);
     overviewRow->addStretch();
-    overviewRow->addWidget(totalLabel);
+    overviewRow->addWidget(badge, 0, Qt::AlignVCenter);
 
     chartLayout->addLayout(overviewRow);
-
     // Stacked coloured budget bar
     MonthlyBudgetBar *budgetBar = new MonthlyBudgetBar(
         categories,
@@ -251,7 +342,23 @@ void BudgetGoals::setupUI()
     chartLayout->addLayout(datesLayout);
 
     contentLayout->addWidget(chartCard);
+    // Spending Categories card
+    QFrame *categoriesCard = new QFrame(content);
+    categoriesCard->setObjectName("bgChart");   // same white card style
 
-    mainLayout->addWidget(content, 0, Qt::AlignLeft | Qt::AlignTop);
+    QVBoxLayout *categoriesLayout = new QVBoxLayout(categoriesCard);
+    categoriesLayout->setContentsMargins(20, 20, 20, 20);
+    categoriesLayout->setSpacing(18);
+
+    QLabel *categoriesTitle = new QLabel("Spending Categories", categoriesCard);
+    categoriesTitle->setObjectName("bgCardTitle");
+    categoriesLayout->addWidget(categoriesTitle);
+
+    for (const BudgetCategory &category : categories)
+        categoriesLayout->addWidget(createCategoryRow(category));
+
+    contentLayout->addWidget(categoriesCard);
+
+    mainLayout->addWidget(content);
     mainLayout->addStretch();
 }
