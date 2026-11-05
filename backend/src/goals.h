@@ -1,3 +1,9 @@
+#include <ctime>
+#include <algorithm>
+#include <string>
+#include <vector>
+
+
 typedef enum{ 
     SAVE_AMOUNT, 
     CAT_LIM, 
@@ -32,23 +38,32 @@ typedef struct{
 
 } Goal;
 
-Goal createGoal(Goal_Type X, double targ_amount,char targ_date[11]);
+enum{ 
+    GOAL_SET = 0,
+    GOAL_ERR_AMOUNT,
+    GOAL_ERR_DATE_FORMAT,
+    GOAL_ERR_DATE_INVALID, 
+    GOAL_ERR_CAT
+};
+
+int createGoal(Goal *out, Goal_Type type, double targ_amount, int cat_id, char targ_date[11]);
+
+const char *goalErrorMessage(int code);
+
+int addToSavings(Goal *goal, double amount);
+
+void refreshGoal(Goal *goal);
+
+double goalProgress(const Goal *goal);
+
+Goal_Stat goalStatus(const Goal *goal);
+
+date getCurrDate(void);
+
+int getUserId(void);
+
+double spentInCat(int user_id, int cat_id, const char from[11], const char to[11]);
+double totalSpent(int user_id, const char from[11], const char to[11]);
 
 
-
-double goalProgress(Goal *goal);
-
-Goal_Stat goalStatus( Goal *goal);
-
-date getCurrDate(){
-    time_t now = time(0);
-    struct tm *curr = localtime(&now);
-    date date;
-
-    date.year = curr->tm_year + 1900;
-    date.month = curr->tm_mon +1;
-    date.day = curr->tm_mday;
-
-    return date;
-}
 
