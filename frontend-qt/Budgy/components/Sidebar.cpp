@@ -1,10 +1,7 @@
 
 #include "Sidebar.h"
 
-#include <QVBoxLayout>
-#include <QLabel>
-#include <QPushButton>
-#include <QStyle>
+#include "QtIncludes.h"
 
 // Creates the universal sidebar
 Sidebar::Sidebar(QWidget *parent)

@@ -1,7 +1,7 @@
 
 #include "FriendsDebt.h"
 
-#include <QVBoxLayout>
+#include "../components/QtIncludes.h"
 
 FriendsDebt::FriendsDebt(QWidget *parent)
     : QWidget(parent)

@@ -1,7 +1,7 @@
 
 #include "BudgetWrapped.h"
 
-#include <QVBoxLayout>
+#include "../components/QtIncludes.h"
 
 BudgetWrapped::BudgetWrapped(QWidget *parent)
     : QWidget(parent)

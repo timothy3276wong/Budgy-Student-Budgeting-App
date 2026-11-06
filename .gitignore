@@ -4,6 +4,9 @@ build/
 build-*/
 cmake-build-*/
 
+# Qt build output
+frontend-qt/Budgy/build-vscode/
+
 # Compiled artifacts
 *.o
 *.obj

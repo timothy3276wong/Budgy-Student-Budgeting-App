@@ -1,7 +1,7 @@
 
 #include "StudentHub.h"
 
-#include <QVBoxLayout>
+#include "../components/QtIncludes.h"
 
 StudentHub::StudentHub(QWidget *parent)
     : QWidget(parent)

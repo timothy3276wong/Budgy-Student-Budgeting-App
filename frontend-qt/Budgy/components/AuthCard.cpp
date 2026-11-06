@@ -1,4 +1,6 @@
 #include "AuthCard.h"
+#include "ProfileMenu.h"
+#include "QtIncludes.h"
 
 //Creates the shared authentication card
 AuthCard::AuthCard(QWidget *parent)

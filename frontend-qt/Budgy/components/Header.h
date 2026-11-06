@@ -3,22 +3,30 @@
 #define HEADER_H
 
 #include <QFrame>
+#include <QPixmap>
 
 class QLabel;
+class QPushButton;
+class ProfileMenu;
 
 // Universal header shared across Budgy pages
-class Header : public QFrame
-{
+class Header : public QFrame{
     Q_OBJECT
 
 public:
     explicit Header(const QString &title, QWidget *parent = nullptr);
-
-    // Update the title when navigating between pages
     void setTitle(const QString &title);
 
+signals:
+    void logoutRequested();
+
 private:
-    QLabel *titleLabel;
+    void toggleProfileMenu();
+    void updateProfileButton(const QPixmap &picture);
+
+    QLabel *titleLabel = nullptr;
+    QPushButton *profileButton = nullptr;
+    ProfileMenu *profileMenu = nullptr;
 };
 
 #endif // HEADER_H

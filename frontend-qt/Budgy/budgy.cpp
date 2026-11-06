@@ -23,9 +23,7 @@
 #include <QDebug>
 
 // Main Budgy application window
-Budgy::Budgy(QWidget *parent)
-    : QWidget(parent)
-{
+Budgy::Budgy(QWidget *parent): QWidget(parent){
     setWindowTitle("Budgy");
     resize(1100, 750);
 
@@ -43,23 +41,42 @@ Budgy::Budgy(QWidget *parent)
     appLayout = new Layout(this);
 
     // Register all application pages
-    appLayout->addPage("dashboard", "Dashboard",
-                       new Dashboard());
+    Dashboard *dashboard = new Dashboard();
+    appLayout->addPage("dashboard", "Dashboard", dashboard);
 
-    appLayout->addPage("transactions", "Transactions",
-                       new Transactions());
+    // Dashboard section headings navigate to their pages
+    connect(dashboard, &Dashboard::pageRequested,
+            appLayout, &Layout::showPage);
 
-    appLayout->addPage("budget-goals", "Budget & Goals",
-                       new BudgetGoals());
+    appLayout->addPage(
+        "transactions",
+        "Transactions",
+        new Transactions()
+    );
 
-    appLayout->addPage("student-hub", "Student Hub",
-                       new StudentHub());
+    appLayout->addPage(
+        "budget-goals",
+        "Budget & Goals",
+        new BudgetGoals()
+    );
 
-    appLayout->addPage("friends-debt", "Friends & Debts",
-                       new FriendsDebt());
+    appLayout->addPage(
+        "student-hub",
+        "Student Hub",
+        new StudentHub()
+    );
 
-    appLayout->addPage("budget-wrapped", "Budget Wrapped",
-                       new BudgetWrapped());
+    appLayout->addPage(
+        "friends-debt",
+        "Friends & Debts",
+        new FriendsDebt()
+    );
+
+    appLayout->addPage(
+        "budget-wrapped",
+        "Budget Wrapped",
+        new BudgetWrapped()
+    );
 
     // Default page after login
     appLayout->showPage("dashboard");
@@ -68,22 +85,27 @@ Budgy::Budgy(QWidget *parent)
     // Login -> Create Account
     connect(loginPage, &Login::createAccountRequested,
             this, [this]() {
-                pages->setCurrentWidget(createAccountPage);
-            });
+        pages->setCurrentWidget(createAccountPage);
+    });
 
     // Create Account -> Login
     connect(createAccountPage, &CreateAccount::loginRequested,
             this, [this]() {
-                pages->setCurrentWidget(loginPage);
-            });
+        pages->setCurrentWidget(loginPage);
+    });
 
     // Login -> Dashboard
-    // TODO: BACKEND INTEGRATION
     connect(loginPage, &Login::loginSuccessful,
             this, [this]() {
-                appLayout->showPage("dashboard");
-                pages->setCurrentWidget(appLayout);
-            });
+        appLayout->showPage("dashboard");
+        pages->setCurrentWidget(appLayout);
+    });
+
+    // Profile Menu -> Log Out -> Login
+    connect(appLayout, &Layout::logoutRequested,
+            this, [this]() {
+        pages->setCurrentWidget(loginPage);
+    });
 
     // Main window layout
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
@@ -96,6 +118,7 @@ Budgy::Budgy(QWidget *parent)
     const QStringList styleFiles = {
         ":/styles/Auth.qss",
         ":/styles/Header.qss",
+        ":/styles/ProfileMenu.qss",
         ":/styles/Sidebar.qss",
         ":/styles/Layout.qss",
         ":/styles/Dashboard.qss",
@@ -123,15 +146,16 @@ Budgy::Budgy(QWidget *parent)
         "Preview Dashboard (Development Only)",
         loginPage
     );
+
     previewButton->setObjectName("primaryButton");
     previewButton->setGeometry(20, 20, 260, 40);
     previewButton->raise();
 
     connect(previewButton, &QPushButton::clicked,
             this, [this]() {
-                appLayout->showPage("dashboard");
-                pages->setCurrentWidget(appLayout);
-            });
+        appLayout->showPage("dashboard");
+        pages->setCurrentWidget(appLayout);
+    });
 
     // Start on Login
     pages->setCurrentWidget(loginPage);
