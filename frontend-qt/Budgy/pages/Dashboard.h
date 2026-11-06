@@ -19,10 +19,10 @@ public:
     explicit Dashboard(QWidget *parent = nullptr);
 
     struct SummaryMetrics {
-        double bankBalance = 1500.0;
-        double income = 500.0;
-        double monthlyExpenses = 350.0;
-        double tuitionCosts = 1500.0;
+        double bankBalance = 0.0;
+        double income = 0.0;
+        double monthlyExpenses = 0.0;
+        double tuitionCosts = 0.0;
     };
 
     struct CategorySpending {
@@ -79,7 +79,9 @@ private:
     QWidget *makeTransactionsSection();
 
     static QString money(double value, bool showSign = false);
-    static DashboardData sampleData();
+    void reloadFromServer();
+    void showEvent(QShowEvent *event) override;
+    QLabel *backendStatus = nullptr;
 
     DashboardData currentData;
 

@@ -6,6 +6,7 @@
 
 class QLineEdit;
 class QLabel;
+class QPushButton;
 
 class CreateAccount : public QWidget
 {
@@ -27,6 +28,7 @@ private:
     QLineEdit *passwordInput;
     QLineEdit *confirmPasswordInput;
     QLabel *errorLabel;
+    QPushButton *registerButton;
 };
 
 #endif // CREATEACCOUNT_H

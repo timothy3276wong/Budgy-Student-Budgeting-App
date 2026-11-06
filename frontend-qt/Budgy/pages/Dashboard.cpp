@@ -1,3 +1,8 @@
+#include "../network/ApiClient.h"
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QDate>
+#include <QShowEvent>
 
 #include "Dashboard.h"
 
@@ -108,7 +113,7 @@ private:
 
 } // namespace
 
-Dashboard::Dashboard(QWidget *parent): QWidget(parent),currentData(sampleData()){
+Dashboard::Dashboard(QWidget *parent): QWidget(parent),currentData(){
     setObjectName("dashboardPage");
 
     setupUI();
@@ -123,6 +128,11 @@ Dashboard::Dashboard(QWidget *parent): QWidget(parent),currentData(sampleData())
                    << styleFile.errorString();
     }
 
+    connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this] {
+        setDashboardData({});backendStatus->setText("Signed out");
+        if(ApiClient::instance()->authenticated()) reloadFromServer();
+    });
+    connect(ApiClient::instance(),&ApiClient::dataChanged,this,&Dashboard::reloadFromServer);
     refreshUI();
 }
 
@@ -134,43 +144,32 @@ QString Dashboard::money(double value, bool showSign){
     return prefix + "$" + magnitude;
 }
 
-Dashboard::DashboardData Dashboard::sampleData(){
-    DashboardData data;
-
-    data.categories = {
-        {"Housing/Rent", 32, "#6D83FF"},
-        {"Groceries", 28, "#68CF92"},
-        {"Entertainment", 17, "#FFB24C"},
-        {"Clothing", 15, "#12C9E9"},
-        {"Student Fees", 8, "#9484FA"}
-    };
-
-    data.finances = {
-        {"Fall Tuition", 6500},
-        {"OSAP / Loans", 2500},
-        {"Scholarships", 1000}
-    };
-
-    data.debts = {
-        {"Raman owes you", "5 Big Macs", 25},
-        {"You owe Yash", "Banana Costume", -10}
-    };
-
-    data.transactions = {
-        {"Metro", "Groceries", "Sep 24, 2026",
-         -65, "#68CF92"},
-
-        {"Kingston Landlords", "Housing", "Sep 23, 2026",
-         -700, "#6D83FF"},
-
-        {"Stages", "Entertainment", "Sep 15, 2026",
-         -15, "#FF9C2A"},
-
-        {"McDonald's (Job)", "Work", "Sep 6, 2026",
-         125, "#9484FA"}
-    };
-
-    return data;
+void Dashboard::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    if(ApiClient::instance()->authenticated()) reloadFromServer();
+}
+void Dashboard::reloadFromServer() {
+    if(!ApiClient::instance()->authenticated()) return;
+    backendStatus->setText("Loading monthly summary...");
+    ApiClient::instance()->getFinance(QDate::currentDate().toString("yyyy-MM"),this,
+        [this](const QJsonValue& value,const QString& error) {
+            if(!error.isEmpty()) {setDashboardData({});backendStatus->setText(error);return;}
+            const auto obj=value.toObject();DashboardData data;
+            data.metrics.bankBalance=obj["recorded_balance_cents"].toInteger()/100.0;
+            data.metrics.income=obj["income_cents"].toInteger()/100.0;
+            data.metrics.monthlyExpenses=obj["spent_cents"].toInteger()/100.0;
+            for(const auto& entry:obj["categories"].toArray()) {
+                auto row=entry.toObject();
+                data.categories.push_back({row["name"].toString(),row["spent_cents"].toInteger()/100.0,"#6D83FF"});
+            }
+            if(obj["uncategorized_cents"].toInteger()>0)
+                data.categories.push_back({"Uncategorized",obj["uncategorized_cents"].toInteger()/100.0,"#999999"});
+            for(const auto& entry:obj["recent_transactions"].toArray()) {
+                auto row=entry.toObject();data.transactions.push_back({row["name"].toString(),row["category"].toString(),row["date"].toString(),row["amount_cents"].toInteger()/100.0,"#6D83FF"});
+            }
+            setDashboardData(data);
+            backendStatus->setText("Live backend · "+obj["month"].toString()+" · Balance is the sum of recorded transactions.");
+        });
 }
 
 void Dashboard::setDashboardData(const DashboardData &data)
@@ -406,6 +405,7 @@ QWidget *Dashboard::makeTransactionsSection()
 void Dashboard::setupUI()
 {
     auto *outer = new QVBoxLayout(this);
+    backendStatus=new QLabel(this);backendStatus->setObjectName("dashboardBackendStatus");backendStatus->setWordWrap(true);outer->addWidget(backendStatus);
     outer->setContentsMargins(0, 0, 0, 0);
 
     auto *scroll = new QScrollArea;
@@ -432,13 +432,13 @@ void Dashboard::setupUI()
 
     grid->addWidget(
         makeSummaryCard(
-            "Bank Balance", &balanceValue
+            "Recorded Balance", &balanceValue
         ), 0, 0
     );
 
     grid->addWidget(
         makeSummaryCard(
-            "Income", &incomeValue
+            "Monthly Income", &incomeValue
         ), 0, 1
     );
 
@@ -450,7 +450,7 @@ void Dashboard::setupUI()
 
     grid->addWidget(
         makeSummaryCard(
-            "Tuition Costs", &tuitionValue
+            "Student Finances", &tuitionValue
         ), 1, 1
     );
 
@@ -487,9 +487,9 @@ void Dashboard::refreshUI()
         money(currentData.metrics.monthlyExpenses)
     );
 
-    tuitionValue->setText(
-        money(currentData.metrics.tuitionCosts)
-    );
+    tuitionValue->setText("Not connected");
+    balanceValue->setProperty("financeMetric","balance");
+    expensesValue->setProperty("financeMetric","expenses");
 
     // Update donut chart.
     static_cast<BudgetDonut *>(budgetChart)
@@ -524,6 +524,7 @@ void Dashboard::refreshUI()
 
     // Update student finances.
     clearLayout(financesLayout);
+    financesLayout->addWidget(new QLabel("Student Hub is not implemented yet."));
 
     for (const auto &item : currentData.finances) {
         auto *row = new QHBoxLayout;
@@ -553,6 +554,7 @@ void Dashboard::refreshUI()
 
     // Update money owed.
     clearLayout(debtsLayout);
+    debtsLayout->addWidget(new QLabel("Friends & Debts is not implemented yet."));
 
     for (const auto &item : currentData.debts) {
         auto *row = new QHBoxLayout;

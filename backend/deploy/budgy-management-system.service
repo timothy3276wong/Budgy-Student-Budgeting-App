@@ -1,0 +1,25 @@
+[Unit]
+Description=Budgy C++ authenticated management API
+After=network.target
+
+[Service]
+Type=simple
+User=budgy-management
+Group=budgy-management
+WorkingDirectory=/opt/budgy-management/current
+ExecStart=/opt/budgy-management/current/build/budgy_management /var/lib/budgy-management/budgy.db /var/lib/budgy-management/accounts /opt/budgy-management/current/source/backend/web 18080
+Restart=on-failure
+RestartSec=5
+StateDirectory=budgy-management
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/budgy-management
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

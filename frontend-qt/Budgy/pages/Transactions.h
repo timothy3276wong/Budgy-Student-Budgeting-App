@@ -6,6 +6,7 @@
 #include <QVector>
 #include <QString>
 #include <QDate>
+#include <QJsonArray>
 
 class QLineEdit;
 class QPushButton;
@@ -16,7 +17,7 @@ class QHBoxLayout;
 // Represents one transaction
 struct Transaction
 {
-    int id;
+    qint64 id;
     QString name;
     QString category;
     QDate date;
@@ -42,7 +43,7 @@ private slots:
 
     // Transaction management
     void openAddTransaction();
-    void changeCategory(int transactionId, const QString &category);
+    void changeCategory(qint64 transactionId, const QString &category);
 
 private:
     // Local transaction data
@@ -66,7 +67,10 @@ private:
 
     // Page setup
     void setupUI();
-    void loadSampleTransactions();
+    void loadCategories();
+    QJsonArray categoryOptions;
+    void reloadFromServer();
+    QLabel *backendStatus;
 
     // Update visible transactions
     void refreshTransactions();

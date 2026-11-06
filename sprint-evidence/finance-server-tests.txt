@@ -1,0 +1,55 @@
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found SQLite3: /usr/include (found version "3.45.1") 
+-- Found asio: /usr/include  
+-- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found version "3.0.13")  
+-- Found Python3: /usr/bin/python3 (found version "3.12.3") found components: Interpreter 
+-- Configuring done (1.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: /opt/budgy-management/releases/20261106-qt-finance/build
+[ 11%] Building CXX object CMakeFiles/budgy_backend.dir/src/main.cpp.o
+[ 11%] Building CXX object CMakeFiles/budgy_sqlite.dir/src/database/SqliteConnection.cpp.o
+[ 16%] Building CXX object CMakeFiles/budgy_sqlite.dir/src/database/Transaction.cpp.o
+[ 22%] Linking CXX executable budgy_backend
+[ 22%] Built target budgy_backend
+[ 27%] Building CXX object CMakeFiles/budgy_db_init.dir/src/database/InitializeDatabase.cpp.o
+[ 33%] Building CXX object CMakeFiles/budgy_sqlite.dir/src/database/TransactionRepository.cpp.o
+[ 38%] Linking CXX static library libbudgy_sqlite.a
+[ 38%] Built target budgy_sqlite
+[ 44%] Building CXX object CMakeFiles/budgy_repository_demo.dir/examples/RepositoryDemo.cpp.o
+[ 50%] Linking CXX executable budgy_db_init
+[ 50%] Built target budgy_db_init
+[ 55%] Building CXX object CMakeFiles/transaction_validation_test.dir/tests/transaction_validation_test.cpp.o
+[ 61%] Linking CXX executable budgy_repository_demo
+[ 66%] Linking CXX executable transaction_validation_test
+[ 66%] Built target budgy_repository_demo
+[ 72%] Building CXX object CMakeFiles/transaction_repository_test.dir/tests/transaction_repository_test.cpp.o
+[ 72%] Built target transaction_validation_test
+[ 77%] Building CXX object CMakeFiles/sqlite_connection_test.dir/tests/sqlite_connection_test.cpp.o
+[ 83%] Linking CXX executable sqlite_connection_test
+[ 83%] Built target sqlite_connection_test
+[ 88%] Building CXX object CMakeFiles/budgy_management.dir/server/ManagementServer.cpp.o
+[ 94%] Linking CXX executable transaction_repository_test
+[ 94%] Built target transaction_repository_test
+[100%] Linking CXX executable budgy_management
+[100%] Built target budgy_management
+Internal ctest changing into directory: /opt/budgy-management/releases/20261106-qt-finance/build
+Test project /opt/budgy-management/releases/20261106-qt-finance/build
+    Start 1: transaction_validation
+1/5 Test #1: transaction_validation ...........   Passed    0.00 sec
+    Start 2: transaction_repository
+2/5 Test #2: transaction_repository ...........   Passed    1.03 sec
+    Start 3: sqlite_connection
+3/5 Test #3: sqlite_connection ................   Passed    0.01 sec
+    Start 4: database_deployment
+4/5 Test #4: database_deployment ..............   Passed    0.09 sec
+    Start 5: management_http
+5/5 Test #5: management_http ..................   Passed    9.16 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Total Test time (real) =  10.30 sec

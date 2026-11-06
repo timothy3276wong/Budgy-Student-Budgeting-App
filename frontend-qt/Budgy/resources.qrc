@@ -11,6 +11,6 @@
         <file alias="StudentHub.qss">styles/StudentHub.qss</file>
         <file alias="FriendsDebt.qss">styles/FriendsDebt.qss</file>
         <file alias="BudgetWrapped.qss">styles/BudgetWrapped.qss</file>
-        <file>styles/ProfileMenu.qss</file>
+        <file alias="ProfileMenu.qss">styles/ProfileMenu.qss</file>
     </qresource>
 </RCC>

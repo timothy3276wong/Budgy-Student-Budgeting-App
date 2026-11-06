@@ -1,0 +1,15 @@
+[Unit]
+Description=Online backup of Budgy SQLite database
+After=budgy-management-system.service
+
+[Service]
+Type=oneshot
+User=budgy-management
+Group=budgy-management
+ExecStart=/opt/budgy-management/current/source/backend/deploy/backup-database.sh
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/budgy-management

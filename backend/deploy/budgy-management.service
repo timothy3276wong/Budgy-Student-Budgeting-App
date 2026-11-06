@@ -1,0 +1,16 @@
+# Template for a systemd --user service; inspect paths before installation.
+[Unit]
+Description=Budgy account-scoped transaction management
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/apps/budgy
+ExecStart=%h/apps/budgy/build/management/budgy_management %h/.local/share/budgy-management/budgy.db %h/.local/share/budgy-management/accounts %h/apps/budgy/backend/web 18080
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

@@ -1,10 +1,14 @@
+#include "../network/ApiClient.h"
+#include <QJsonArray>
+#include <QJsonObject>
+#include <cmath>
 
 #include "Transactions.h"
 #include "../components/QtIncludes.h"
 
 // Transaction categories and filters
 static const QStringList CATEGORIES = {
-    "Income", "Expenses", "Student Fees", "Groceries", "Housing"
+    "Uncategorized", "Income", "Expenses", "Student Fees", "Groceries", "Housing"
 };
 
 static const QStringList FILTERS = {
@@ -18,31 +22,42 @@ Transactions::Transactions(QWidget *parent)
 {
     setObjectName("transactionsPage");
 
-    loadSampleTransactions();
     setupUI();
+    connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this] {
+        categoryOptions={};transactions.clear();currentPage=1;currentFilter="All";currentSearch.clear();
+        searchInput->clear();updateFilterButtons();refreshTransactions();
+        if(ApiClient::instance()->authenticated()) {loadCategories();reloadFromServer();}
+        else backendStatus->setText("Signed out");
+    });
+    connect(ApiClient::instance(),&ApiClient::dataChanged,this,[this] {loadCategories();reloadFromServer();});
     refreshTransactions();
 }
 
-// Initial sample transactions from the React frontend
-void Transactions::loadSampleTransactions()
-{
-    transactions = {
-        {1, "Metro", "Groceries", QDate(2026, 9, 24), -65.00},
-        {2, "Kingston Landlords", "Housing", QDate(2026, 9, 23), -700.00},
-        {3, "Stages", "Expenses", QDate(2026, 9, 15), -15.00},
-        {4, "McDonald's (Job)", "Income", QDate(2026, 9, 6), 125.00},
-        {5, "Queen's Tuition", "Student Fees", QDate(2026, 9, 5), -3200.00},
-        {6, "Food Basics", "Groceries", QDate(2026, 9, 4), -48.35},
-        {7, "OSAP Disbursement", "Income", QDate(2026, 9, 2), 2800.00},
-        {8, "Campus Bookstore", "Student Fees", QDate(2026, 9, 1), -182.40},
-        {9, "Utilities Kingston", "Housing", QDate(2026, 8, 30), -86.12},
-        {10, "Spotify", "Expenses", QDate(2026, 8, 28), -6.99},
-        {11, "No Frills", "Groceries", QDate(2026, 8, 26), -52.80},
-        {12, "McDonald's (Job)", "Income", QDate(2026, 8, 23), 140.00},
-        {13, "Kingston Transit", "Expenses", QDate(2026, 8, 20), -26.00},
-        {14, "Student Activity Fee", "Student Fees", QDate(2026, 8, 18), -95.00},
-        {15, "Kingston Landlords", "Housing", QDate(2026, 8, 15), -700.00}
-    };
+void Transactions::loadCategories() {
+    if(!ApiClient::instance()->authenticated()) {categoryOptions={};return;}
+    ApiClient::instance()->listCategories(this,[this](const QJsonValue& value,const QString& error) {
+        if(!error.isEmpty()) {backendStatus->setText(error);return;}
+        categoryOptions=value.toArray();refreshTransactions();
+    });
+}
+
+// Fetch actual owner-scoped rows. The existing UI keeps its local search/paging.
+void Transactions::reloadFromServer() {
+    backendStatus->setText("Loading from " + ApiClient::instance()->baseUrl());
+    ApiClient::instance()->listTransactions(100,0,this,
+        [this](const QJsonValue& value,const QString& error) {
+            if(!error.isEmpty()) {backendStatus->setText(error);return;}
+            transactions.clear();
+            for(const auto& entry:value.toArray()) {
+                auto row=entry.toObject();
+                transactions.append({row["id"].toInteger(),row["name"].toString(),
+                    row["category"].toString("Uncategorized"),QDate::fromString(row["date"].toString(),Qt::ISODate),
+                    row["amount_cents"].toInteger()/100.0});
+            }
+            backendStatus->setText(QString("Live backend · %1 · %2 · latest %3 records (limit 100)")
+                .arg(ApiClient::instance()->username(),ApiClient::instance()->role()).arg(transactions.size()));
+            refreshTransactions();
+        });
 }
 
 // Builds the Transactions interface
@@ -69,7 +84,13 @@ void Transactions::setupUI()
     addButton->setCursor(Qt::PointingHandCursor);
     toolbar->addWidget(addButton);
 
+    QPushButton *reloadButton=new QPushButton("Refresh from server",this);
+    toolbar->addWidget(reloadButton);
+    connect(reloadButton,&QPushButton::clicked,this,&Transactions::reloadFromServer);
     mainLayout->addLayout(toolbar);
+    backendStatus=new QLabel("Sign in to load your transactions",this);
+    backendStatus->setObjectName("backendStatus");backendStatus->setWordWrap(true);
+    mainLayout->addWidget(backendStatus);
 
     // Category filter buttons
     QHBoxLayout *filtersLayout = new QHBoxLayout();
@@ -221,6 +242,8 @@ void Transactions::refreshTransactions()
     for (const Transaction &transaction : transactions) {
         bool matchesCategory =
             currentFilter == "All" ||
+            (currentFilter=="Income" && transaction.amount>0) ||
+            (currentFilter=="Expenses" && transaction.amount<0) ||
             transaction.category == currentFilter;
 
         bool matchesSearch =
@@ -263,10 +286,12 @@ void Transactions::refreshTransactions()
         // Editable category dropdown
         QComboBox *categoryBox = new QComboBox(transactionTable);
         categoryBox->setObjectName("txCategory");
-        categoryBox->addItems(CATEGORIES);
+        categoryBox->addItem("Uncategorized");
+        for(const auto& c:categoryOptions) categoryBox->addItem(c.toObject()["name"].toString());
         categoryBox->setCurrentText(transaction.category);
 
-        int transactionId = transaction.id;
+        categoryBox->setEnabled(ApiClient::instance()->authenticated());
+        qint64 transactionId = transaction.id;
 
         connect(categoryBox, &QComboBox::currentTextChanged,
                 this, [this, transactionId](const QString &category) {
@@ -351,20 +376,18 @@ void Transactions::nextPage()
 }
 
 // Updates a transaction's category
-void Transactions::changeCategory(int transactionId,
+void Transactions::changeCategory(qint64 transactionId,
                                   const QString &category)
 {
-    for (Transaction &transaction : transactions) {
-        if (transaction.id == transactionId) {
-            transaction.category = category;
-            break;
-        }
+    QJsonValue categoryId=QJsonValue::Null;
+    for(const auto& c:categoryOptions) if(c.toObject()["name"].toString()==category) categoryId=c.toObject()["id"];
+    for(const auto& transaction:transactions) if(transaction.id==transactionId) {
+        ApiClient::instance()->request("PUT",QString("api/transactions/%1").arg(transactionId),
+            {{"name",transaction.name},{"date",transaction.date.toString(Qt::ISODate)},
+             {"amount_cents",qint64(std::llround(transaction.amount*100))},{"category_id",categoryId}},this,
+            [this](const QJsonValue&,const QString& error) {if(!error.isEmpty()) {backendStatus->setText(error);refreshTransactions();}});
+        return;
     }
-
-    // TODO: BACKEND INTEGRATION
-    // Persist the category change when the backend is ready.
-
-    refreshTransactions();
 }
 
 // Formats a date for display
@@ -404,6 +427,7 @@ void Transactions::openAddTransaction()
     // Transaction name
     QLineEdit *nameInput = new QLineEdit(&dialog);
     nameInput->setPlaceholderText("e.g. Metro");
+    nameInput->setObjectName("newTransactionName");
 
     // Transaction type
     QComboBox *typeInput = new QComboBox(&dialog);
@@ -413,12 +437,16 @@ void Transactions::openAddTransaction()
     QDoubleSpinBox *amountInput = new QDoubleSpinBox(&dialog);
     amountInput->setRange(0.00, 1000000000.00);
     amountInput->setDecimals(2);
+    amountInput->setObjectName("newTransactionAmount");
     amountInput->setPrefix("$");
 
     // Category
     QComboBox *categoryInput = new QComboBox(&dialog);
-    categoryInput->addItems(CATEGORIES);
-    categoryInput->setCurrentText("Groceries");
+    categoryInput->setObjectName("newTransactionCategory");
+    categoryInput->addItem("Uncategorized",QVariant());
+    for(const auto& c:categoryOptions) categoryInput->addItem(c.toObject()["name"].toString(),c.toObject()["id"].toInteger());
+    categoryInput->setCurrentText("Uncategorized");
+
 
     // Date
     QDateEdit *dateInput = new QDateEdit(QDate::currentDate(), &dialog);
@@ -481,36 +509,18 @@ void Transactions::openAddTransaction()
                     return;
                 }
 
-                // Generate a unique local transaction ID
-                int newId = 1;
-                for (const Transaction &transaction : transactions) {
-                    newId = qMax(newId, transaction.id + 1);
-                }
-
-                // Income is positive; purchases are negative
-                if (typeInput->currentText() == "Purchase") {
-                    amount = -amount;
-                }
-
-                Transaction newTransaction = {
-                    newId,
-                    name,
-                    categoryInput->currentText(),
-                    dateInput->date(),
-                    amount
-                };
-
-                transactions.prepend(newTransaction);
-
-                // TODO: BACKEND INTEGRATION
-                // Save the new transaction when the backend is ready.
-
-                currentFilter = "All";
-                currentPage = 1;
-                updateFilterButtons();
-                refreshTransactions();
-
-                dialog.accept();
+                if(typeInput->currentText()=="Purchase") amount=-amount;
+                const qint64 cents=std::llround(amount*100.0);
+                submitButton->setEnabled(false);
+                TransactionDraft draft{name,dateInput->date(),cents,std::nullopt};
+                if(categoryInput->currentData().isValid()) draft.categoryId=categoryInput->currentData().toLongLong();
+                ApiClient::instance()->createTransaction(draft,&dialog,
+                    [this,&dialog,errorLabel,submitButton](const QJsonValue&,const QString& error) {
+                        submitButton->setEnabled(true);
+                        if(!error.isEmpty()) {errorLabel->setText(error);errorLabel->show();return;}
+                        currentFilter="All";currentPage=1;updateFilterButtons();
+                        reloadFromServer();dialog.accept();
+                    });
             });
 
     dialog.exec();

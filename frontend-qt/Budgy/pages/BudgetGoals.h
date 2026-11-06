@@ -8,7 +8,7 @@
 
 struct BudgetCategory
 {
-    int id;
+    qint64 id;
     QString name;
     double budget;   // amount spent so far
     double limit;    // monthly limit for this category
@@ -24,10 +24,18 @@ public:
 
 private:
     QVector<BudgetCategory> categories;
-    double monthlyBudget = 2000.0;
+    double monthlyBudget = 0.0;
+    QString month;
+    QString backendMessage;
+    bool loaded = false;
+    void reloadFromServer();
+    void rebuild();
+    void showEvent(QShowEvent *event) override;
+    void addCategory();
+    void editBudget();
 
     void setupUI();
-    void loadSampleCategories();
+
     double calculateTotalSpent() const;
     QString formatCurrency(double amount) const;
     QWidget *createCategoryRow(const BudgetCategory &category);

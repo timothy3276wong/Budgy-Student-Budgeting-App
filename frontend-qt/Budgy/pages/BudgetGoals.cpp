@@ -1,3 +1,10 @@
+#include "../network/ApiClient.h"
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QInputDialog>
+#include <QMessageBox>
+#include <QShowEvent>
+#include <cmath>
 #include "BudgetGoals.h"
 #include "../components/QtIncludes.h"
 
@@ -101,20 +108,56 @@ BudgetGoals::BudgetGoals(QWidget *parent)
 {
     setObjectName("budgetGoalsPage");
 
-    loadSampleCategories();
+    month=QDate::currentDate().toString("yyyy-MM");
+    connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this] {
+        categories.clear();monthlyBudget=0;loaded=false;backendMessage="Signed out";rebuild();
+        if(ApiClient::instance()->authenticated()) reloadFromServer();
+    });
+    connect(ApiClient::instance(),&ApiClient::dataChanged,this,&BudgetGoals::reloadFromServer);
     setupUI();
 }
 
-// Original React sample data
-void BudgetGoals::loadSampleCategories()
-{
-    categories = {
-        // id, name, spent, limit, color
-        {1, "Rent and Housing", 850.0, 850.0, "#6b7cf6"},
-        {2, "Groceries",        250.0, 300.0, "#ff6fae"},
-        {3, "Utilities",         30.0, 100.0, "#fdab5c"},
-        {4, "Entertainment",    140.0, 100.0, "#e46ef5"}
-    };
+void BudgetGoals::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);if(ApiClient::instance()->authenticated()) reloadFromServer();
+}
+void BudgetGoals::rebuild() {
+    if(auto* old=layout()) {
+        while(auto* item=old->takeAt(0)) {if(item->widget()) delete item->widget();delete item;}
+        delete old;
+    }
+    setupUI();
+}
+void BudgetGoals::reloadFromServer() {
+    if(!ApiClient::instance()->authenticated()) return;
+    const auto requestedMonth=month;
+    ApiClient::instance()->getFinance(month,this,[this,requestedMonth](const QJsonValue& value,const QString& error) {
+        if(month!=requestedMonth) return;
+        loaded=error.isEmpty();categories.clear();monthlyBudget=0;
+        if(!loaded) {backendMessage=error;rebuild();return;}
+        const auto obj=value.toObject();monthlyBudget=obj["budget_cents"].toInteger()/100.0;
+        backendMessage=obj["budget_configured"].toBool() ? "Live monthly budget" : "No monthly budget set. Use Edit Budget.";
+        for(const auto& entry:obj["categories"].toArray()) {
+            auto row=entry.toObject();categories.push_back({row["id"].toInteger(),row["name"].toString(),row["spent_cents"].toInteger()/100.0,row["limit_cents"].toInteger()/100.0,"#6b7cf6"});
+        }
+        categories.push_back({0,"Uncategorized",obj["uncategorized_cents"].toInteger()/100.0,0,"#999999"});
+        rebuild();
+    });
+}
+void BudgetGoals::addCategory() {
+    bool ok=false;auto name=QInputDialog::getText(this,"Add Category","Category name",QLineEdit::Normal,{},&ok).trimmed();
+    if(!ok) return;
+    ApiClient::instance()->request("POST","api/categories",{{"name",name}},this,[this](const QJsonValue&,const QString& error) {
+        if(!error.isEmpty()) QMessageBox::warning(this,"Category not saved",error);
+    });
+}
+void BudgetGoals::editBudget() {
+    QStringList choices{"Monthly total"};for(const auto& c:categories) if(c.id) choices<<"Category: "+c.name;
+    bool ok=false;auto choice=QInputDialog::getItem(this,"Edit Budget","Budget for "+month,choices,0,false,&ok);if(!ok) return;
+    qint64 id=0;double current=monthlyBudget;
+    for(const auto& c:categories) if(choice=="Category: "+c.name) {id=c.id;current=c.limit;}
+    double amount=QInputDialog::getDouble(this,"Edit Budget","Limit ($)",current,0,1000000000,2,&ok);if(!ok) return;
+    ApiClient::instance()->request("PUT","api/finance",{{"month",month},{"limit_cents",qint64(std::llround(amount*100))},{"category_id",id ? QJsonValue(id) : QJsonValue(QJsonValue::Null)}},this,
+        [this](const QJsonValue&,const QString& error) {if(!error.isEmpty()) QMessageBox::warning(this,"Budget not saved",error);});
 }
 
 // Matches the calculation in BudgetGoals.jsx
@@ -185,6 +228,7 @@ void BudgetGoals::setupUI()
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(20, 20, 20, 20);
     mainLayout->setSpacing(20);
+    auto* status=new QLabel(backendMessage,this);status->setObjectName("budgetBackendStatus");status->setWordWrap(true);mainLayout->addWidget(status);
 
     // Limit content width like React's max-width: 760px
     QWidget *content = new QWidget(this);
@@ -199,7 +243,7 @@ void BudgetGoals::setupUI()
     QHBoxLayout *topRow = new QHBoxLayout();
     topRow->setSpacing(12);
 
-    QDate today = QDate::currentDate();
+    QDate today = QDate::fromString(month+"-01",Qt::ISODate);
 
     QLabel *monthLabel = new QLabel(
         QLocale(QLocale::English, QLocale::UnitedStates)
@@ -207,24 +251,27 @@ void BudgetGoals::setupUI()
         content
     );
 
+    monthLabel->setText(month);
     monthLabel->setObjectName("bgMonth");
     topRow->addWidget(monthLabel);
     topRow->addStretch();
 
     QPushButton *pastMonths = new QPushButton("Past Months", content);
     pastMonths->setObjectName("bgLightButton");
-    pastMonths->setEnabled(false);
-    pastMonths->setToolTip("Coming soon");
+    connect(pastMonths,&QPushButton::clicked,this,[this] {
+        bool ok=false;auto selected=QInputDialog::getText(this,"Select month","YYYY-MM",QLineEdit::Normal,month,&ok);
+        if(ok && QDate::fromString(selected+"-01",Qt::ISODate).isValid()) {month=selected;reloadFromServer();}
+    });
 
     QPushButton *addCategory = new QPushButton("Add Category", content);
     addCategory->setObjectName("bgButton");
-    addCategory->setEnabled(false);
-    addCategory->setToolTip("Coming soon");
+    addCategory->setEnabled(loaded);
+    connect(addCategory,&QPushButton::clicked,this,&BudgetGoals::addCategory);
 
     QPushButton *editBudget = new QPushButton("Edit Budget", content);
     editBudget->setObjectName("bgButton");
-    editBudget->setEnabled(false);
-    editBudget->setToolTip("Coming soon");
+    editBudget->setEnabled(loaded);
+    connect(editBudget,&QPushButton::clicked,this,&BudgetGoals::editBudget);
 
     topRow->addWidget(pastMonths);
     topRow->addWidget(addCategory);
@@ -306,7 +353,7 @@ void BudgetGoals::setupUI()
     );
 
     QLabel *todayLabel = new QLabel(
-        QString("Today (%1 %2)")
+        QString("Month (%1 %2)")
             .arg(shortMonth)
             .arg(today.day()),
         chartCard

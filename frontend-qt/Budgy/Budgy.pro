@@ -2,7 +2,7 @@
 # Budgy - Qt Frontend
 # ELEC 376 Group 4
 
-QT += core gui widgets
+QT += core gui widgets network
 
 CONFIG += c++17
 
@@ -74,3 +74,6 @@ DISTFILES += \
 qnx: target.path = /tmp/$${TARGET}/bin
 else: unix:!android: target.path = /opt/$${TARGET}/bin
 !isEmpty(target.path): INSTALLS += target
+
+SOURCES += network/ApiClient.cpp
+HEADERS += network/ApiClient.h

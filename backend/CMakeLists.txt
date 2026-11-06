@@ -1,7 +1,61 @@
 cmake_minimum_required(VERSION 3.16)
-
 project(BudgyBackend LANGUAGES CXX)
-
+# vcpkg on the team's machines, system SQLite for local development.
+find_package(unofficial-sqlite3 CONFIG QUIET)
+if(TARGET unofficial::sqlite3::sqlite3)
+    set(BUDGY_SQLITE_TARGET unofficial::sqlite3::sqlite3)
+else()
+    find_package(SQLite3 REQUIRED)
+    if(TARGET SQLite3::SQLite3)
+        set(BUDGY_SQLITE_TARGET SQLite3::SQLite3)
+    else()
+        set(BUDGY_SQLITE_TARGET SQLite::SQLite3)
+    endif()
+endif()
+add_library(budgy_sqlite
+    src/database/SqliteConnection.cpp
+    src/database/Transaction.cpp
+    src/database/TransactionRepository.cpp)
+target_include_directories(budgy_sqlite PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_features(budgy_sqlite PUBLIC cxx_std_17)
+target_link_libraries(budgy_sqlite PRIVATE ${BUDGY_SQLITE_TARGET})
 add_executable(budgy_backend src/main.cpp)
-
 target_compile_features(budgy_backend PRIVATE cxx_std_17)
+add_executable(budgy_db_init src/database/InitializeDatabase.cpp)
+target_compile_features(budgy_db_init PRIVATE cxx_std_17)
+target_link_libraries(budgy_db_init PRIVATE ${BUDGY_SQLITE_TARGET})
+add_executable(budgy_repository_demo examples/RepositoryDemo.cpp)
+target_link_libraries(budgy_repository_demo PRIVATE budgy_sqlite)
+include(CTest)
+if(BUILD_TESTING)
+    foreach(test_name transaction_validation transaction_repository sqlite_connection)
+        add_executable(${test_name}_test tests/${test_name}_test.cpp)
+        target_link_libraries(${test_name}_test PRIVATE budgy_sqlite ${BUDGY_SQLITE_TARGET})
+        target_compile_definitions(${test_name}_test PRIVATE
+            BUDGY_SQL_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/sql")
+        add_test(NAME ${test_name} COMMAND ${test_name}_test)
+    endforeach()
+    add_test(NAME database_deployment COMMAND ${CMAKE_COMMAND}
+        -DINITIALIZER=$<TARGET_FILE:budgy_db_init>
+        -DDEMO=$<TARGET_FILE:budgy_repository_demo>
+        -DSQL_DIRECTORY=${CMAKE_CURRENT_SOURCE_DIR}/sql
+        -DTEST_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/deployment-tests
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/database_deployment_test.cmake)
+endif()
+
+# Opt-in integration service; the team's existing targets remain unchanged.
+option(BUDGY_BUILD_MANAGEMENT "Build authenticated Crow management service" OFF)
+if(BUDGY_BUILD_MANAGEMENT)
+    find_package(Crow CONFIG REQUIRED)
+    find_package(OpenSSL REQUIRED)
+    add_executable(budgy_management server/ManagementServer.cpp)
+    target_compile_definitions(budgy_management PRIVATE CROW_DISABLE_STATIC_DIR)
+    target_link_libraries(budgy_management PRIVATE budgy_sqlite Crow::Crow OpenSSL::Crypto ${BUDGY_SQLITE_TARGET})
+    if(BUILD_TESTING)
+        find_package(Python3 COMPONENTS Interpreter REQUIRED)
+        add_test(NAME management_http COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/management_http_test.py
+            $<TARGET_FILE:budgy_management> $<TARGET_FILE:budgy_db_init>
+            ${CMAKE_CURRENT_SOURCE_DIR})
+    endif()
+endif()

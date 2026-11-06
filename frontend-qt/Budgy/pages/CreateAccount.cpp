@@ -1,3 +1,4 @@
+#include "../network/ApiClient.h"
 
 #include "CreateAccount.h"
 #include "../components/AuthCard.h"
@@ -41,12 +42,13 @@ CreateAccount::CreateAccount(QWidget *parent)
     cardLayout->addSpacing(12);
 
     // Email field
-    QLabel *emailLabel = new QLabel("Email");
+    QLabel *emailLabel = new QLabel("Email (not used in this sprint)");
     emailLabel->setObjectName("fieldLabel");
     cardLayout->addWidget(emailLabel);
 
     emailInput = new QLineEdit();
-    emailInput->setPlaceholderText("Enter your email");
+    emailInput->setPlaceholderText("Email verification is not connected yet");
+    emailInput->setEnabled(false);
     cardLayout->addWidget(emailInput);
 
     // Username field
@@ -86,7 +88,7 @@ CreateAccount::CreateAccount(QWidget *parent)
     cardLayout->addWidget(errorLabel);
 
     // Create Account button
-    QPushButton *registerButton = new QPushButton("Create Account");
+    registerButton = new QPushButton("Create Account");
     registerButton->setObjectName("primaryButton");
     registerButton->setCursor(Qt::PointingHandCursor);
     cardLayout->addWidget(registerButton);
@@ -113,8 +115,7 @@ CreateAccount::CreateAccount(QWidget *parent)
 // Handles account creation validation
 void CreateAccount::handleCreateAccount()
 {
-    if (emailInput->text().trimmed().isEmpty() ||
-        usernameInput->text().trimmed().isEmpty() ||
+    if (usernameInput->text().trimmed().isEmpty() ||
         passwordInput->text().isEmpty() ||
         confirmPasswordInput->text().isEmpty()) {
 
@@ -129,10 +130,13 @@ void CreateAccount::handleCreateAccount()
         return;
     }
 
-    // TODO: BACKEND INTEGRATION
-    // Register the user using the C++ authentication backend.
-    // On success, navigate to Login.
-
-    errorLabel->setText("Account creation is not available yet.");
-    errorLabel->show();
+    registerButton->setEnabled(false);
+    ApiClient::instance()->request("POST","api/auth/register",
+        {{"username",usernameInput->text().trimmed()},{"password",passwordInput->text()}},this,
+        [this](const QJsonValue&,const QString& error) {
+            registerButton->setEnabled(true);
+            if(!error.isEmpty()) {errorLabel->setText(error);errorLabel->show();return;}
+            passwordInput->clear();confirmPasswordInput->clear();errorLabel->hide();
+            emit loginRequested();
+        });
 }
