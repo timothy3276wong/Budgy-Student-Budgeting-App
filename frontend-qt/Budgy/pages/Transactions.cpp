@@ -1,27 +1,6 @@
 
 #include "Transactions.h"
-#include <QStyle>
-#include <QColor>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QGridLayout>
-#include <QFormLayout>
-#include <QLabel>
-#include <QLineEdit>
-#include <QPushButton>
-#include <QTableWidget>
-#include <QHeaderView>
-#include <QComboBox>
-#include <QDialog>
-#include <QDialogButtonBox>
-#include <QDateEdit>
-#include <QDoubleSpinBox>
-#include <QFrame>
-#include <QMessageBox>
-#include <QSignalBlocker>
-#include <QLocale>
-#include <algorithm>
-#include <QListView>
+#include "../components/QtIncludes.h"
 
 // Transaction categories and filters
 static const QStringList CATEGORIES = {

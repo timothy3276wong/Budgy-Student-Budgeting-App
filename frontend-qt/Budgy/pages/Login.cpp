@@ -2,10 +2,7 @@
 #include "Login.h"
 #include "../components/AuthCard.h"
 
-#include <QVBoxLayout>
-#include <QLabel>
-#include <QLineEdit>
-#include <QPushButton>
+#include "../components/QtIncludes.h"
 
 // Creates the login page
 Login::Login(QWidget *parent)

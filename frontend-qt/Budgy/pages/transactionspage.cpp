@@ -1,10 +1,5 @@
 #include "transactionspage.h"
-#include <QDateTime>
-#include <QLocale>
-#include <QFrame>
-#include <QStyle>
-#include <algorithm>
-#include <cmath>
+#include "../components/QtIncludes.h"
 
 static const QStringList CATEGORIES = {
     "Income", "Expenses", "Student Fees", "Groceries", "Housing"

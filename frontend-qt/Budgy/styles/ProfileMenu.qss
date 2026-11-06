@@ -1,0 +1,138 @@
+
+/* Header profile button */
+
+QPushButton#profileButton {
+    background-color: #eee4ff;
+    color: #172554;
+    border: 2px solid #9b8acb;
+    border-radius: 27px;
+    padding: 0px;
+    font-size: 25px;
+}
+
+QPushButton#profileButton:hover {
+    border-color: #4055c8;
+}
+
+/* White profile popup */
+
+QWidget#profileMenu {
+    background-color: #ffffff;
+    color: #172554;
+    border: 1px solid #d7dbe5;
+    border-radius: 12px;
+}
+
+/* Profile details at top */
+
+QLabel#profileMenuAvatar {
+    background-color: #eee4ff;
+    border: 2px solid #a99bd8;
+    border-radius: 29px;
+    color: #172554;
+    font-size: 25px;
+}
+
+QLabel#profileMenuName {
+    background-color: transparent;
+    color: #172554;
+    font-size: 15px;
+    font-weight: bold;
+}
+
+QLabel#profileMenuEmail {
+    background-color: transparent;
+    color: #70788f;
+    font-size: 12px;
+}
+
+QFrame#profileMenuDivider {
+    background-color: #d7dbe5;
+    border: none;
+    max-height: 1px;
+}
+
+/* Lavender buttons */
+
+QPushButton#profileMenuAction {
+    background-color: #f0efff;
+    color: #172554;
+    border: 1px solid #d7d5f8;
+    border-radius: 8px;
+    padding: 12px 15px;
+    text-align: center;
+    font-size: 14px;
+}
+
+QPushButton#profileMenuAction:hover {
+    background-color: #e2e0ff;
+    border-color: #a99bd8;
+}
+
+QPushButton#profileMenuAction:pressed {
+    background-color: #d7d3ff;
+}
+
+/* Pink logout button */
+
+QPushButton#profileLogoutButton {
+    background-color: #fff0f1;
+    color: #dc2626;
+    border: 1px solid #ffc7ce;
+    border-radius: 8px;
+    padding: 12px 15px;
+    text-align: center;
+    font-size: 14px;
+}
+
+QPushButton#profileLogoutButton:hover {
+    background-color: #ffe1e5;
+    border-color: #f4a6b0;
+}
+
+/* Account details dialog */
+
+QDialog#profileDetailsDialog {
+    background-color: #ffffff;
+    color: #172554;
+}
+
+QLabel#profileDetailsTitle {
+    background-color: transparent;
+    color: #172554;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+QLabel#profileDetailsAvatar {
+    background-color: #eee4ff;
+    border: 2px solid #a99bd8;
+    border-radius: 36px;
+    color: #172554;
+    font-size: 30px;
+}
+
+QLabel#profileDetailsText {
+    background-color: transparent;
+    color: #172554;
+    font-size: 14px;
+}
+
+QLabel#profileDetailsNote {
+    background-color: transparent;
+    color: #70788f;
+    font-size: 12px;
+}
+
+QPushButton#profileCloseButton {
+    background-color: #172554;
+    color: #ffffff;
+    border: none;
+    border-radius: 7px;
+    padding: 12px;
+    font-size: 14px;
+}
+
+QPushButton#profileCloseButton:hover {
+    background-color: #283c85;
+}

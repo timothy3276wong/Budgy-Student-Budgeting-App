@@ -1,15 +1,5 @@
 #include "BudgetGoals.h"
-#include <QPainterPath>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QLabel>
-#include <QPushButton>
-#include <QFrame>
-#include <QPainter>
-#include <QPaintEvent>
-#include <QDate>
-#include <QLocale>
-#include <QtGlobal>
+#include "../components/QtIncludes.h"
 
 // Draws the coloured monthly budget bar
 class MonthlyBudgetBar : public QWidget

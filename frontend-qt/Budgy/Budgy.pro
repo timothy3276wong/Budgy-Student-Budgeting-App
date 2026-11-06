@@ -17,6 +17,7 @@ SOURCES += \
     components/Header.cpp \
     components/Sidebar.cpp \
     components/Layout.cpp \
+    components/ProfileMenu.cpp \
     pages/Login.cpp \
     pages/CreateAccount.cpp \
     pages/Dashboard.cpp \
@@ -33,6 +34,8 @@ HEADERS += \
     components/Header.h \
     components/Sidebar.h \
     components/Layout.h \
+    components/ProfileMenu.h \
+    components/QtIncludes.h \
     pages/Login.h \
     pages/CreateAccount.h \
     pages/Dashboard.h \
@@ -40,7 +43,8 @@ HEADERS += \
     pages/BudgetGoals.h \
     pages/StudentHub.h \
     pages/FriendsDebt.h \
-    pages/BudgetWrapped.h
+    pages/BudgetWrapped.h 
+    
 
 #Existing Qt Designer form
 #Currently retained but not used by the code-based UI
@@ -58,6 +62,7 @@ DISTFILES += \
     styles/Header.qss \
     styles/Sidebar.qss \
     styles/Layout.qss \
+    styles/ProfileMenu.qss \
     styles/Dashboard.qss \
     styles/Transactions.qss \
     styles/BudgetGoals.qss \

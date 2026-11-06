@@ -1,4 +1,218 @@
-/* Dashboard page */
+
+/* ==============================
+   DASHBOARD BACKGROUND
+   ============================== */
+
 QWidget#dashboardPage {
+    background-color: #e9e9e9;
+}
+
+QWidget#dashContent {
+    background-color: #e9e9e9;
+}
+
+QScrollArea#dashScroll {
+    background-color: #e9e9e9;
+    border: none;
+}
+
+QScrollArea#dashScroll QWidget#qt_scrollarea_viewport {
+    background-color: #e9e9e9;
+}
+
+/* ==============================
+   WHITE CARDS
+   ============================== */
+
+QFrame#dashCard,
+QFrame#dashSummaryCard {
     background-color: #ffffff;
+    border: 1px solid #e2e2e2;
+    border-radius: 8px;
+}
+
+/* ==============================
+   SUMMARY METRICS
+   ============================== */
+
+QLabel#dashSummaryTitle {
+    color: #333333;
+    font-size: 12px;
+    background-color: transparent;
+}
+
+QLabel#dashSummaryValue {
+    color: #111111;
+    font-family: Consolas;
+    font-size: 23px;
+    background-color: transparent;
+}
+
+/* ==============================
+   CLICKABLE SECTION HEADINGS
+   ============================== */
+
+QPushButton#dashSectionLink {
+    background-color: transparent;
+    color: #172554;
+
+    border: none;
+    border-radius: 0;
+
+    font-size: 17px;
+    font-weight: bold;
+
+    text-align: left;
+    padding: 4px 0px 9px 0px;
+}
+
+QPushButton#dashSectionLink:hover {
+    color: #2b35d9;
+    text-decoration: underline;
+}
+
+QPushButton#dashSectionLink:pressed {
+    color: #101b65;
+}
+
+/* ==============================
+   BUDGET LEGEND
+   ============================== */
+
+QLabel#dashLegendText {
+    color: #555555;
+    font-size: 12px;
+    background-color: transparent;
+}
+
+/* ==============================
+   STUDENT FINANCES
+   ============================== */
+
+QLabel#dashFinanceText {
+    color: #222222;
+    font-size: 13px;
+    background-color: transparent;
+}
+
+QLabel#dashFinanceAmount {
+    color: #111111;
+    font-family: Consolas;
+    font-size: 13px;
+    background-color: transparent;
+}
+
+QFrame#dashDivider {
+    background-color: #dddddd;
+    border: none;
+    max-height: 1px;
+}
+
+/* ==============================
+   MONEY OWED
+   ============================== */
+
+QLabel#dashDebtName {
+    color: #222222;
+    font-size: 13px;
+    background-color: transparent;
+}
+
+QLabel#dashDebtDescription {
+    color: #999999;
+    font-size: 11px;
+    background-color: transparent;
+}
+
+QLabel#dashPositive {
+    color: #39c84a;
+    font-family: Consolas;
+    font-size: 17px;
+    font-weight: bold;
+    background-color: transparent;
+}
+
+QLabel#dashNegative {
+    color: #e84242;
+    font-family: Consolas;
+    font-size: 17px;
+    font-weight: bold;
+    background-color: transparent;
+}
+
+QLabel#dashAvatarPurple {
+    background-color: #eee1ff;
+    color: #7653b5;
+    border-radius: 19px;
+    font-size: 23px;
+}
+
+QLabel#dashAvatarPink {
+    background-color: #ffd6e0;
+    color: #a35375;
+    border-radius: 19px;
+    font-size: 23px;
+}
+
+/* ==============================
+   RECENT TRANSACTIONS
+   ============================== */
+
+QTableWidget#dashTransactionsTable {
+    background-color: #ffffff;
+    color: #111111;
+    border: none;
+    outline: none;
+    font-size: 12px;
+}
+
+QTableWidget#dashTransactionsTable::item {
+    padding-left: 8px;
+    padding-right: 8px;
+    border-bottom: 1px solid #dddddd;
+}
+
+QTableWidget#dashTransactionsTable QHeaderView::section {
+    background-color: #f4f4f4;
+    color: #777777;
+    border: none;
+    padding: 9px;
+    font-size: 12px;
+}
+
+/* ==============================
+   CUSTOM SCROLLBAR
+   ============================== */
+
+QScrollArea#dashScroll QScrollBar:vertical {
+    background-color: #e9e9e9;
+    width: 9px;
+    margin: 0px;
+    border: none;
+}
+
+QScrollArea#dashScroll QScrollBar::handle:vertical {
+    background-color: #b8c0d9;
+    border-radius: 4px;
+    min-height: 35px;
+}
+
+QScrollArea#dashScroll QScrollBar::handle:vertical:hover {
+    background-color: #7283bc;
+}
+
+QScrollArea#dashScroll QScrollBar::add-line:vertical,
+QScrollArea#dashScroll QScrollBar::sub-line:vertical {
+    height: 0px;
+    border: none;
+    background: transparent;
+}
+
+QScrollArea#dashScroll QScrollBar::add-page:vertical,
+QScrollArea#dashScroll QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+QScrollArea#dashScroll QScrollBar:horizontal {
+    height: 0px;
 }

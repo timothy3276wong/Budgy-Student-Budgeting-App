@@ -2,15 +2,10 @@
 #include "Layout.h"
 #include "Header.h"
 #include "Sidebar.h"
-
-#include <QHBoxLayout>
-#include <QVBoxLayout>
-#include <QStackedWidget>
+#include "QtIncludes.h"
 
 // Universal application layout
-Layout::Layout(QWidget *parent)
-    : QWidget(parent)
-{
+Layout::Layout(QWidget *parent) : QWidget(parent){
     setObjectName("appLayout");
 
     QHBoxLayout *appLayout = new QHBoxLayout(this);
@@ -33,6 +28,10 @@ Layout::Layout(QWidget *parent)
     header = new Header("Dashboard", mainArea);
     mainLayout->addWidget(header);
 
+    // Forward logout requests from Header to Budgy
+    connect(header, &Header::logoutRequested,
+            this, &Layout::logoutRequested);
+
     // One content area that switches pages
     QWidget *contentContainer = new QWidget(mainArea);
     contentContainer->setObjectName("appContent");
@@ -52,10 +51,7 @@ Layout::Layout(QWidget *parent)
 }
 
 // Registers a page without creating another Sidebar or Header
-void Layout::addPage(const QString &pageId,
-                     const QString &title,
-                     QWidget *content)
-{
+void Layout::addPage(const QString &pageId, const QString &title, QWidget *content){
     if (pageWidgets.contains(pageId) || content == nullptr) {
         return;
     }
@@ -66,8 +62,7 @@ void Layout::addPage(const QString &pageId,
 }
 
 // Switches the page content and updates the shared components
-void Layout::showPage(const QString &pageId)
-{
+void Layout::showPage(const QString &pageId){
     if (!pageWidgets.contains(pageId)) {
         return;
     }

@@ -2,10 +2,7 @@
 #include "CreateAccount.h"
 #include "../components/AuthCard.h"
 
-#include <QVBoxLayout>
-#include <QLabel>
-#include <QLineEdit>
-#include <QPushButton>
+#include "../components/QtIncludes.h"
 
 // Creates the account registration page
 CreateAccount::CreateAccount(QWidget *parent)

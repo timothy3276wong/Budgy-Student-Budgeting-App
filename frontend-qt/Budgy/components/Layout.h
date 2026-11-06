@@ -9,8 +9,7 @@ class Header;
 class Sidebar;
 class QStackedWidget;
 
-class Layout : public QWidget
-{
+class Layout : public QWidget{
     Q_OBJECT
 
 public:
@@ -30,6 +29,9 @@ private:
     QStackedWidget *contentStack;
     QMap<QString, QString> pageTitles;
     QMap<QString, QWidget *> pageWidgets;
+
+signals:
+    void logoutRequested();
 };
 
 #endif // LAYOUT_H
