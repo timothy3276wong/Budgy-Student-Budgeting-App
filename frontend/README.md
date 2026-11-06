@@ -1,16 +1,30 @@
-# React + Vite
+# Budgy Frontend (Qt)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Qt 6 Widgets desktop app. Talks to the backend over HTTP at `http://localhost:18080` (see `backend/API.md`).
 
-Currently, two official plugins are available:
+## Requirements
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Qt 6 with the **Widgets** and **Network** modules (e.g. Desktop Qt 6.x MSVC 2022 64-bit)
+- Qt Creator (recommended) or CMake 3.16+
 
-## React Compiler
+## Build and run
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Start the backend first (see the root README). Leave it running.
+2. In Qt Creator: **File → Open File or Project…** → `frontend/CMakeLists.txt` → pick a Desktop Qt 6 kit → **Configure Project** → **Run** (Ctrl+R).
 
-## Expanding the ESLint configuration
+Command line alternative:
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```bash
+cmake -S frontend -B frontend/build -DCMAKE_PREFIX_PATH=<Qt install>/6.x.x/msvc2022_64
+cmake --build frontend/build
+```
+
+## Layout
+
+| File | Purpose |
+|---|---|
+| `src/main.cpp` | Opens the app window |
+| `src/budgyapi.h/.cpp` | All HTTP/JSON calls to the backend; emits signals with the results |
+| `src/transactionspage.h/.cpp` | Transactions page UI |
+
+New pages should use `BudgyApi` for backend calls rather than making their own network requests.
