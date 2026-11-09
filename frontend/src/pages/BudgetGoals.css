@@ -1,0 +1,84 @@
+.bg-page { border: 3px solid red; }
+
+
+.bg-page {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: 760px;
+    padding: 20px;
+}
+
+.bg-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.bg-month{
+    font-size: 26px;
+    font-weight: 700;
+    margin: 0;
+}
+
+.bg-actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.bg-button {
+    background-color: var(--primary-color);
+    color:white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.15);
+}
+
+.bg-button:hover:not(:disabled) {
+    background-color: var(--primary-color-dark);
+}
+
+.bg-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.bg-btn-light {
+    background: white;
+    color: #111;
+}
+
+
+.bg-card,
+.budget-chart {
+    background: white;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.12);
+}
+
+.bg-card-title {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.bg-overview-row,
+.bg-overrview-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.bg-total {
+    font-family: "Roboto Mono", "courier new", monospace;
+    font-size: 28px;
+    margin:0;
+}

@@ -1,0 +1,20 @@
+/* Overall page layout */
+
+.app-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+
+/* Main page */
+
+.app-main {
+    flex: 1;
+    background-color: white;
+}
+
+/* Dashboard-specific content */
+
+.app-content {
+    padding: 40px;
+}

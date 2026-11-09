@@ -1,0 +1,82 @@
+/*Center Authentication Card*/
+.auth-page {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #f1f5f9;
+    padding: 24px;
+}
+
+/*Authentication Card Styles*/
+.auth-card {
+    background: white;
+    width: 100%;
+    max-width: 440px;
+    padding: 40px;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+/*Budgy Title*/
+.auth-card h1 {
+    color: #172554;
+    font-size: 34px;
+    margin: 0;
+}
+
+/*Page Heading*/
+.auth-card h2 {
+    margin-bottom: 8px;
+}
+
+/*form field styles*/
+.auth-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+/*input field styles*/
+.auth-card label {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/*username, email, password input field styles*/
+.auth-card input {
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font: inherit;
+}
+
+/*login and create account buttons*/
+.auth-card button {
+    margin-top: 12px;
+    padding: 12px;
+    background: #172554;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font: inherit;
+}
+
+/*change button color on hover*/
+.auth-card button:hover {
+    background: #1e3a8a;
+}
+
+/*link between login aad create account pages*/
+.auth-card a {
+    color: #172554;
+    font-weight: 600;
+}
+
+/*error message for invalid input or rejected login*/
+.auth-error {
+    color: #b91c1c;
+    font-size: 14px;
+}

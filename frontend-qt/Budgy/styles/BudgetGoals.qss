@@ -1,0 +1,95 @@
+#bgMonth {
+    font-size: 26px;
+    font-weight: 700;
+    color: #111111;
+}
+
+QPushButton#bgButton {
+    background-color: #2b35c9;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 15px;
+}
+QPushButton#bgButton:hover {
+    background-color: #1f28a8;
+}
+QPushButton#bgButton:disabled {
+    background-color: #8f95e0;
+    color: #f2f2f2;
+}
+
+QPushButton#bgLightButton {
+    background-color: white;
+    color: #111111;
+    border: 1px solid #dddddd;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 15px;
+}
+QPushButton#bgLightButton:disabled {
+    color: #888888;
+}
+
+QFrame#bgChart {
+    background-color: white;
+    border: 1px solid #e3e3e3;
+    border-radius: 10px;
+}
+
+#bgCardTitle {
+    font-size: 16px;
+    font-weight: 500;
+    color: #111111;
+}
+
+#bgLabel {
+    font-size: 13px;
+    color: #666666;
+}
+
+#bgTotal {
+    font-family: "Roboto Mono", "Courier New", monospace;
+    font-size: 28px;
+    color: #111111;
+}
+
+#bgBadge {
+    background-color: #b9f5b0;
+    color: #1d5e17;
+    font-family: "Roboto Mono", "Courier New", monospace;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 12px;
+}
+#bgBadgeOver {
+    background-color: #fdd0d0;
+    color: #a01818;
+    font-family: "Roboto Mono", "Courier New", monospace;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 12px;
+}
+
+#bgDate {
+    font-size: 11px;
+    color: #777777;
+}
+
+#bgCategoryName {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#bgCategoryAmount {
+    font-family: "Roboto Mono", "Courier New", monospace;
+    font-size: 15px;
+    color: #111111;
+}
+
+#bgCategoryNote {
+    font-size: 11px;
+}

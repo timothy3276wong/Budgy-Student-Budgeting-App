@@ -1,0 +1,55 @@
+
+/* Universal sidebar */
+QFrame#sidebar {
+    background-color: #172554;
+    border: none;
+}
+
+/* Budgy branding section */
+QFrame#sidebarTitle {
+    background-color: #172554;
+    border-bottom: 1px solid #99a3c0;
+}
+
+/* Budgy title */
+QLabel#sidebarBrand {
+    color: #ffffff;
+    background-color: transparent;
+    font-size: 34px;
+    font-weight: 500;
+}
+
+/* Branding subtitle */
+QLabel#sidebarSubtitle {
+    color: #ffffff;
+    background-color: transparent;
+    font-size: 13px;
+}
+
+/* Navigation container */
+QWidget#sidebarNav {
+    background-color: #172554;
+}
+
+/* Navigation buttons */
+QPushButton#navTab {
+    background-color: transparent;
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 16px;
+    font-weight: normal;
+}
+
+/* Hover effect */
+QPushButton#navTab:hover {
+    background-color: #2d3e70;
+}
+
+/* Active navigation tab */
+QPushButton#navTab[active="true"] {
+    background-color: #405080;
+    font-weight: 600;
+}

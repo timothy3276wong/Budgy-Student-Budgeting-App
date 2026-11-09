@@ -1,0 +1,22 @@
+
+/* Universal header */
+QFrame#header {
+    background-color: #ffffff;
+    border-bottom: 1px solid #d1d5db;
+}
+
+/* Page title */
+QLabel#headerTitle {
+    color: #111827;
+    font-size: 34px;
+    font-weight: normal;
+    background-color: transparent;
+    border: none;
+}
+
+/* Temporary profile icon */
+QWidget#profilePlaceholder {
+    background-color: #e5e7eb;
+    border: 2px solid #d1d5db;
+    border-radius: 27px;
+}

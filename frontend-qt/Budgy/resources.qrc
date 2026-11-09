@@ -1,0 +1,16 @@
+<RCC>
+    <qresource prefix="/styles">
+        <file alias="Auth.qss">styles/Auth.qss</file>
+        <file alias="Header.qss">styles/Header.qss</file>
+        <file alias="Sidebar.qss">styles/Sidebar.qss</file>
+        <file alias="Layout.qss">styles/Layout.qss</file>
+        <file alias="Global.qss">styles/Global.qss</file>
+        <file alias="Dashboard.qss">styles/Dashboard.qss</file>
+        <file alias="Transactions.qss">styles/Transactions.qss</file>
+        <file alias="BudgetGoals.qss">styles/BudgetGoals.qss</file>
+        <file alias="StudentHub.qss">styles/StudentHub.qss</file>
+        <file alias="FriendsDebt.qss">styles/FriendsDebt.qss</file>
+        <file alias="BudgetWrapped.qss">styles/BudgetWrapped.qss</file>
+        <file>styles/ProfileMenu.qss</file>
+    </qresource>
+</RCC>
