@@ -379,15 +379,10 @@ void Transactions::nextPage()
 void Transactions::changeCategory(qint64 transactionId,
                                   const QString &category)
 {
-    QJsonValue categoryId=QJsonValue::Null;
-    for(const auto& c:categoryOptions) if(c.toObject()["name"].toString()==category) categoryId=c.toObject()["id"];
-    for(const auto& transaction:transactions) if(transaction.id==transactionId) {
-        ApiClient::instance()->request("PUT",QString("api/transactions/%1").arg(transactionId),
-            {{"name",transaction.name},{"date",transaction.date.toString(Qt::ISODate)},
-             {"amount_cents",qint64(std::llround(transaction.amount*100))},{"category_id",categoryId}},this,
-            [this](const QJsonValue&,const QString& error) {if(!error.isEmpty()) {backendStatus->setText(error);refreshTransactions();}});
-        return;
-    }
+    std::optional<qint64> categoryId;
+    for(const auto& c:categoryOptions)if(c.toObject()["name"].toString()==category)categoryId=c.toObject()["id"].toInteger();
+    ApiClient::instance()->changeTransactionCategory(transactionId,categoryId,this,
+        [this](const QJsonValue&,const QString& error){if(!error.isEmpty()){backendStatus->setText(error);refreshTransactions();}});
 }
 
 // Formats a date for display

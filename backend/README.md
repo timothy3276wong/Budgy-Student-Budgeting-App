@@ -1,3 +1,7 @@
+# Current team integration
+
+See [team integration](docs/team-integration.md) for every downloaded branch and how its code is connected. The actual service is `budgy_management`, built with `-DBUDGY_BUILD_MANAGEMENT=ON`; `budgy_backend` remains the old startup stub. Qt clients use the deployed service and do not need to build a backend locally.
+
 ## Frontend/backend team starting point
 
 Read [Backend integration](docs/backend-integration.md) for the deployment model, existing C++ layers, Qt calling example and new-feature workflow. The complete live contract is [openapi.json](https://ttinker.net/budgy-debug/openapi.json); human-readable docs are [API reference](https://ttinker.net/budgy-debug/api-docs).

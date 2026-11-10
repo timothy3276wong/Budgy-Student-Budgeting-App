@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='budgy-sprint-') as temporary:
         for path in ['/','/app.js','/style.css','/api/health','/openapi.json']:request(path,user=None)
         contract=request('/openapi.json',user=None)
         assert contract==json.loads((source/'web/openapi.json').read_text())
-        assert sum(len(operations) for operations in contract['paths'].values())==18
+        assert sum(len(operations) for operations in contract['paths'].values())==29
         for path in ['/api/me','/api/transactions','/api/admin/users']:request(path,user=None,expected=401)
         request('/api/me',headers={'Authorization':'Bearer '+'a'*64},expected=401)
         request('/api/auth/login','POST',{'username':'alice','password':'incorrect'},user=None,expected=401)
@@ -140,6 +140,52 @@ with tempfile.TemporaryDirectory(prefix='budgy-sprint-') as temporary:
         stop();start()
         assert request('/api/finance?month=2026-11')==summary
         for row in [income,prior]:request(f"/api/transactions/{row['id']}",'DELETE',expected=204)
+        # All downloaded teammate modules: persisted profiles, category PATCH,
+        # legacy route compatibility, atomic budgets and Megan's real goal rules.
+        profile=request('/api/auth/verify')['user'];assert profile['username']=='alice' and profile['id']>0
+        assert request('/categories')==request('/api/categories')
+        legacy=request('/transactions','POST',dict(base,name='Legacy adapter'),expected=201)
+        assert request('/transactions')[0]['id']==legacy['id']
+        assert request(f"/transactions/{legacy['id']}",'PATCH',{'category_id':cat})['category']=='Groceries'
+        assert request(f"/api/transactions/{legacy['id']}",'PATCH',{'category_id':None})['category_id'] is None
+        request(f"/api/transactions/{legacy['id']}",'PATCH',{'category_id':cat},user='bob',expected=404)
+        request(f"/api/transactions/{legacy['id']}",'DELETE',expected=204)
+        old_budget=request('/api/finance?month=2026-11')
+        request('/api/finance','PUT',{'month':'2026-11','limit_cents':12345,'category_limits':[{'category_id':cat,'limit_cents':1234},{'category_id':999999,'limit_cents':10}]},expected=400)
+        assert request('/api/finance?month=2026-11')==old_budget
+        request('/api/finance','PUT',{'month':'2026-11','limit_cents':15000,'category_limits':[{'category_id':cat,'limit_cents':6000}]},expected=204)
+        assert request('/api/finance?month=2026-11')['categories'][0]['limit_cents']==6000
+        configured=request('/api/categories','POST',{'name':'Transport','month':'2026-11','limit_cents':10000,'spent_cents':2200,'date':'2026-11-01'},expected=201)
+        assert next(c for c in request('/api/finance?month=2026-11')['categories'] if c['id']==configured['id'])['spent_cents']==2200
+        before=request('/api/categories')
+        request('/api/categories','POST',{'name':'Rollback me','month':'2026-11','limit_cents':100,'spent_cents':100,'date':'2026-11-31'},expected=400)
+        assert request('/api/categories')==before
+        from datetime import datetime,timedelta,timezone
+        today=datetime.now(timezone.utc).date();deadline=(today+timedelta(days=30)).isoformat()
+        goal={'type':0,'target_cents':50000,'target_date':deadline,'category_id':None}
+        saving=request('/api/goals','POST',goal,expected=201);saving_path=f"/api/goals/{saving['id']}"
+        assert saving['current_cents']==0 and saving['type']==0
+        assert request(saving_path)['id']==saving['id']
+        assert request('/api/goals',user='bob')==[]
+        for method,body in [('GET',None),('PUT',{'target_cents':60000,'target_date':deadline}),('DELETE',None)]:request(saving_path,method,body,user='bob',expected=404)
+        saved=request(saving_path,'PUT',{'target_cents':60000,'target_date':deadline,'saved_cents':12000})
+        assert saved['current_cents']==12000 and saved['target_cents']==60000
+        for change in [{'type':3},{'type':True},{'target_cents':1.5},{'target_cents':0},{'target_date':today.isoformat()},{'target_date':'2026-02-30'},{'user_id':'bob'},{'type':1,'category_id':999999}]:
+            request('/api/goals','POST',dict(goal,**change),expected=400)
+        limited=request('/api/goals','POST',dict(goal,type=1,category_id=cat),expected=201)
+        spending=request('/api/transactions','POST',dict(base,name='Goal spending',date=today.isoformat(),category_id=cat,amount_cents=-7300),expected=201)
+        assert request(f"/api/goals/{limited['id']}")['current_cents']==7300
+        general=request('/api/goals','POST',dict(goal,type=2),expected=201)
+        assert request(f"/api/goals/{general['id']}")['current_cents']>=7300
+        request(f"/api/goals/{limited['id']}",'PUT',{'target_cents':40000,'target_date':deadline,'saved_cents':1},expected=400)
+        request('/api/goals?limit=0',expected=400)
+        stop();start()
+        assert request(saving_path)['current_cents']==12000
+        assert request('/api/auth/verify')['user']['id']==profile['id']
+        assert any(g['id']==limited['id'] for g in request('/api/goals'))
+        for g in [saving,limited,general]:request(f"/api/goals/{g['id']}",'DELETE',expected=204)
+        request(saving_path,expected=404)
+        request(f"/api/transactions/{spending['id']}",'DELETE',expected=204)
         request('/api/auth/password','POST',{'current_password':'wrong','new_password':'new-synthetic-passphrase'},expected=401)
         request('/api/auth/password','POST',{'current_password':password,'new_password':'new-synthetic-passphrase'},expected=204)
         request('/api/me',expected=401)

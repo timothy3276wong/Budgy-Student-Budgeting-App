@@ -1,0 +1,6 @@
+active
+active
+active
+Preflight migration preserved existing users, transactions and categories.
+Activated team integration release; database quick_check passed.
+Consistent backup: /var/lib/budgy-debug/pre-team-20261110-a9f45e4fac.db

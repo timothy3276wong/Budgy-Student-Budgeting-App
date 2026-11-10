@@ -26,7 +26,7 @@
 
 // Main Budgy application window
 Budgy::Budgy(QWidget *parent): QWidget(parent){
-    setWindowTitle("Budgy · Sprint backend integration");
+    setWindowTitle("Budgy");
     resize(1100, 750);
 
     // Main application page container
@@ -116,7 +116,7 @@ Budgy::Budgy(QWidget *parent): QWidget(parent){
     // Main window layout
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(0, 0, 0, 0);
-    auto* scope=new QLabel("Live: accounts, Transactions, Dashboard and monthly budgets. Student Hub, Friends & Debts and Wrapped are not implemented.",this);
+    auto* scope=new QLabel("Connected: accounts, Transactions, Dashboard, budgets and Goals.",this);
     scope->setWordWrap(true);mainLayout->addWidget(scope);
     mainLayout->addWidget(pages);
 

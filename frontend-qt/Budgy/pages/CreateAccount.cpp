@@ -42,13 +42,13 @@ CreateAccount::CreateAccount(QWidget *parent)
     cardLayout->addSpacing(12);
 
     // Email field
-    QLabel *emailLabel = new QLabel("Email (not used in this sprint)");
+    QLabel *emailLabel = new QLabel("Email (optional)");
     emailLabel->setObjectName("fieldLabel");
     cardLayout->addWidget(emailLabel);
 
     emailInput = new QLineEdit();
-    emailInput->setPlaceholderText("Email verification is not connected yet");
-    emailInput->setEnabled(false);
+    emailInput->setPlaceholderText("Email address");
+
     cardLayout->addWidget(emailInput);
 
     // Username field
@@ -131,8 +131,7 @@ void CreateAccount::handleCreateAccount()
     }
 
     registerButton->setEnabled(false);
-    ApiClient::instance()->request("POST","api/auth/register",
-        {{"username",usernameInput->text().trimmed()},{"password",passwordInput->text()}},this,
+    ApiClient::instance()->registerAccount(usernameInput->text().trimmed(),passwordInput->text(),emailInput->text().trimmed(),this,
         [this](const QJsonValue&,const QString& error) {
             registerButton->setEnabled(true);
             if(!error.isEmpty()) {errorLabel->setText(error);errorLabel->show();return;}

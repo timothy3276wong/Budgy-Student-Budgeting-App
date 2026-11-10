@@ -63,7 +63,7 @@ ProfileMenu::ProfileMenu(QWidget *parent) : QWidget(parent){
 
     setupUI();
     connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this] {
-        setAccountInfo(ApiClient::instance()->username(),ApiClient::instance()->role());
+        setAccountInfo(ApiClient::instance()->username(),ApiClient::instance()->email());
         avatarPixmap=QPixmap();updateAvatar();
     });
     loadProfilePicture();

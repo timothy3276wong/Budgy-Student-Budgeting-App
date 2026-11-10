@@ -2,6 +2,9 @@
 #include <QDialog>
 #include <QComboBox>
 #include <QInputDialog>
+#include <QDialogButtonBox>
+#include <QDateEdit>
+#include <QScrollArea>
 #include "../pages/Dashboard.h"
 #include "../pages/BudgetGoals.h"
 #include "../components/Layout.h"
@@ -31,7 +34,7 @@ private slots:
             api->request(method,path,body,this,[&](const QJsonValue& value,const QString& error){result=value;failure=error;done=true;});
         };
         for(const auto& user:{alice,bob}) {
-            call("POST","api/auth/register",{{"username",user},{"password",password}});
+            call("POST","api/auth/register",{{"username",user},{"password",password},{"email",user+"@example.test"}});
             QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY2(failure.isEmpty(),qPrintable(failure));
         }
         Budgy window;window.show();
@@ -44,7 +47,7 @@ private slots:
         QVERIFY(!api->authenticated());QVERIFY(login->isVisible());
         secret->setText(password);QMetaObject::invokeMethod(login,"handleLogin");
         QTRY_VERIFY_WITH_TIMEOUT(api->authenticated(),20000);
-        QCOMPARE(api->username(),alice);QCOMPARE(api->role(),QString("user"));
+        QCOMPARE(api->username(),alice);QCOMPARE(api->role(),QString("user"));QCOMPARE(api->email(),alice+"@example.test");
         auto* transactions=window.findChild<Transactions*>();QVERIFY(transactions);
         auto* table=transactions->findChild<QTableWidget*>("txTable");QVERIFY(table);
         auto* status=transactions->findChild<QLabel*>("backendStatus");QVERIFY(status);
@@ -86,19 +89,58 @@ private slots:
         layout->showPage("budget-goals");
         auto* budgets=window.findChild<BudgetGoals*>();QVERIFY(budgets);
         QTRY_VERIFY_WITH_TIMEOUT(budgets->findChild<QLabel*>("budgetBackendStatus")->text().startsWith("No monthly"),20000);
-        // Exercise the team's Edit Budget button and both real dialogs.
-        int budgetStep=0;QTimer budgetTimer;budgetTimer.setInterval(30);
-        connect(&budgetTimer,&QTimer::timeout,this,[&] {
-            auto* dialog=qobject_cast<QInputDialog*>(QApplication::activeModalWidget());if(!dialog) return;
-            if(budgetStep==0) {++budgetStep;dialog->setTextValue("Monthly total");dialog->accept();}
-            else if(budgetStep==1 && dialog->inputMode()==QInputDialog::DoubleInput) {++budgetStep;dialog->setDoubleValue(100.00);dialog->accept();}
+        // Exercise Yash's Add Category form, including its saved monthly limit.
+        bool categoryFilled=false;QTimer categoryTimer;categoryTimer.setInterval(30);
+        connect(&categoryTimer,&QTimer::timeout,this,[&]{
+            auto* dialog=qobject_cast<QDialog*>(QApplication::activeModalWidget());if(!dialog || categoryFilled)return;
+            auto* name=dialog->findChild<QLineEdit*>("newCategoryName");auto* limit=dialog->findChild<QDoubleSpinBox*>("newCategoryLimit");auto* spent=dialog->findChild<QDoubleSpinBox*>("newCategorySpent");auto* buttons=dialog->findChild<QDialogButtonBox*>();
+            if(!name || !limit || !spent || !buttons)return;
+            categoryFilled=true;name->setText("Transport");limit->setValue(25);spent->setValue(0);buttons->button(QDialogButtonBox::Ok)->click();
         });
-        QPushButton* edit=nullptr;for(auto* button:budgets->findChildren<QPushButton*>()) if(button->text()=="Edit Budget") edit=button;
-        QVERIFY(edit);budgetTimer.start();edit->click();budgetTimer.stop();QCOMPARE(budgetStep,2);
+        QPushButton* addCategory=nullptr;for(auto* button:budgets->findChildren<QPushButton*>())if(button->text()=="Add Category" && button->isVisible())addCategory=button;
+        QVERIFY(addCategory);categoryTimer.start();addCategory->click();categoryTimer.stop();QVERIFY(categoryFilled);
+        QTRY_VERIFY_WITH_TIMEOUT(([&]{for(auto* label:budgets->findChildren<QLabel*>())if(label->isVisible() && label->text()=="Transport")return true;return false;})(),20000);
+        // Exercise Yash's real Edit Budget dialog (monthly + category limits).
+        bool budgetFilled=false;QTimer budgetTimer;budgetTimer.setInterval(30);
+        connect(&budgetTimer,&QTimer::timeout,this,[&]{
+            auto* dialog=qobject_cast<QDialog*>(QApplication::activeModalWidget());if(!dialog || budgetFilled)return;
+            auto* monthly=dialog->findChild<QDoubleSpinBox*>("monthlyBudgetInput");auto* buttons=dialog->findChild<QDialogButtonBox*>();
+            if(!monthly || !buttons)return;
+            budgetFilled=true;monthly->setValue(100.00);buttons->button(QDialogButtonBox::Save)->click();
+        });
+        QPushButton* edit=nullptr;for(auto* button:budgets->findChildren<QPushButton*>())if(button->text()=="Edit Budget" && button->isVisible())edit=button;
+        QVERIFY(edit);budgetTimer.start();edit->click();budgetTimer.stop();QVERIFY(budgetFilled);
         QTRY_VERIFY_WITH_TIMEOUT(budgets->findChild<QLabel*>("bgTotal")->text().contains("$100.00"),20000);
         call("GET","api/finance?month="+QDate::currentDate().toString("yyyy-MM"),{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
         QCOMPARE(result.toObject()["budget_cents"].toInteger(),qint64(10000));
         QCOMPARE(result.toObject()["categories"].toArray()[0].toObject()["spent_cents"].toInteger(),qint64(2450));
+        // Exercise Megan's Create Goal and Edit Goal dialogs through the deployed API contract.
+        bool goalFilled=false;QTimer goalTimer;goalTimer.setInterval(30);
+        connect(&goalTimer,&QTimer::timeout,this,[&]{
+            auto* dialog=qobject_cast<QDialog*>(QApplication::activeModalWidget());if(!dialog || goalFilled)return;
+            auto* amount=dialog->findChild<QDoubleSpinBox*>("newGoalAmount");auto* buttons=dialog->findChild<QDialogButtonBox*>();
+            if(!amount || !buttons)return;
+            goalFilled=true;amount->setValue(500);buttons->button(QDialogButtonBox::Ok)->click();
+        });
+        QPushButton* addGoal=nullptr;for(auto* button:budgets->findChildren<QPushButton*>())if(button->text()=="Add Goal" && button->isVisible())addGoal=button;
+        QVERIFY(addGoal);goalTimer.start();addGoal->click();goalTimer.stop();QVERIFY(goalFilled);
+        qint64 goalId=0;
+        QTRY_VERIFY_WITH_TIMEOUT(([&]{for(auto* button:budgets->findChildren<QPushButton*>("goalEditButton"))if(button->isVisible()){goalId=button->property("goalId").toLongLong();return goalId>0;}return false;})(),20000);
+        bool editGoalFilled=false;QTimer editGoalTimer;editGoalTimer.setInterval(30);
+        connect(&editGoalTimer,&QTimer::timeout,this,[&]{
+            auto* dialog=qobject_cast<QDialog*>(QApplication::activeModalWidget());if(!dialog || editGoalFilled)return;
+            auto* saved=dialog->findChild<QDoubleSpinBox*>("editGoalSaved");auto* target=dialog->findChild<QDoubleSpinBox*>("editGoalTarget");auto* buttons=dialog->findChild<QDialogButtonBox*>();
+            if(!saved || !target || !buttons)return;
+            editGoalFilled=true;saved->setValue(120);target->setValue(600);buttons->button(QDialogButtonBox::Save)->click();
+        });
+        QPushButton* editGoal=nullptr;for(auto* button:budgets->findChildren<QPushButton*>("goalEditButton"))if(button->isVisible())editGoal=button;
+        QVERIFY(editGoal);editGoalTimer.start();editGoal->click();editGoalTimer.stop();QVERIFY(editGoalFilled);
+        QTRY_VERIFY_WITH_TIMEOUT(([&]{for(auto* label:budgets->findChildren<QLabel*>())if(label->isVisible() && label->text().contains("Saved $120.00 of $600.00"))return true;return false;})(),20000);
+        auto goalScreenshot=qEnvironmentVariable("BUDGY_GOAL_SCREENSHOT");
+        if(!goalScreenshot.isEmpty()){
+            for(auto* button:budgets->findChildren<QPushButton*>("goalEditButton"))if(button->isVisible())budgets->findChild<QScrollArea*>()->ensureWidgetVisible(button);
+            QVERIFY(window.grab().save(goalScreenshot));
+        }
         layout->showPage("dashboard");
         QTRY_VERIFY_WITH_TIMEOUT(dashboard->findChild<QLabel*>("dashboardBackendStatus")->text().startsWith("Live backend"),20000);
         auto dashboardScreenshot=qEnvironmentVariable("BUDGY_DASHBOARD_SCREENSHOT");
@@ -126,10 +168,12 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(expenses->text(),QString("$24.50"),20000);
         call("GET","api/finance?month="+QDate::currentDate().toString("yyyy-MM"),{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
         QCOMPARE(result.toObject()["budget_cents"].toInteger(),qint64(10000));
+        call("GET",QString("api/goals/%1").arg(goalId),{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());QCOMPARE(result.toObject()["current_cents"].toInteger(),qint64(12000));
+        call("DELETE",QString("api/goals/%1").arg(goalId),{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
         call("DELETE",QString("api/transactions/%1").arg(id),{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
         call("POST","api/auth/logout",{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
         api->logout();
-        qInfo("PASS: actual Qt login, Add dialog, API cents, logout, re-login persistence, two-account isolation and admin denial.");
+        qInfo("PASS: team Qt pages, real budgets and goal dialogs, persistence, ownership and admin denial.");
     }
 };
 QTEST_MAIN(QtSprintSmoke)

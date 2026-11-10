@@ -7,6 +7,7 @@
 #include <functional>
 #include <QDate>
 #include <optional>
+#include <QVector>
 
 // Public SDK input: dollars are converted to signed integer cents by the UI once.
 struct TransactionDraft {
@@ -16,14 +17,37 @@ struct TransactionDraft {
     std::optional<qint64> categoryId;
 };
 
+struct GoalDraft { int type; qint64 targetCents; QDate targetDate; std::optional<qint64> categoryId; };
+struct CategoryDraft { QString name,month; qint64 limitCents,spentCents; QDate date; };
+struct BudgetLimit { qint64 categoryId,limitCents; };
+
+enum class ApiErrorKind { None, InvalidRequest, Network, Http, InvalidResponse };
+
+struct ApiError {
+    ApiErrorKind kind = ApiErrorKind::None;
+    int httpStatus = 0;
+    QString message;
+    QString requestId;
+    // A write may have reached the server even when its response was lost/invalid.
+    bool outcomeUnknown = false;
+    bool failed() const { return kind != ApiErrorKind::None; }
+    QString displayMessage() const {
+        return requestId.isEmpty() ? message : message + " [request " + requestId + "]";
+    }
+};
+
 // Shared by all Qt pages. Tokens stay in process memory, never in files or logs.
 class ApiClient : public QObject {
     Q_OBJECT
 public:
+    using DetailedCallback=std::function<void(const QJsonValue&,const ApiError&)>;
     using Callback=std::function<void(const QJsonValue&,const QString&)>;
     static ApiClient* instance();
     explicit ApiClient(QObject* parent=nullptr);
     void request(const QByteArray& method,const QString& path,const QJsonObject& body,QObject* context,Callback callback);
+    // Same transport, with machine-readable errors for pages that need recovery actions.
+    // Only relative api/... paths on the configured backend are accepted.
+    void requestDetailed(const QByteArray& method,const QString& path,const QJsonObject& body,QObject* context,DetailedCallback callback);
     void login(const QString& username,const QString& password,QObject* context,Callback callback);
     void logout();
     // Named remote operations. Pages do not need HTTP paths or JSON field names.
@@ -32,6 +56,15 @@ public:
     void getFinance(const QString& month,QObject* context,Callback callback);
     void listCategories(QObject* context,Callback callback);
 
+    void registerAccount(const QString& username,const QString& password,const QString& email,QObject* context,Callback callback);
+    void verifySession(QObject* context,Callback callback);
+    void createCategory(const CategoryDraft& draft,QObject* context,Callback callback);
+    void setBudgets(const QString& month,qint64 totalCents,const QVector<BudgetLimit>& limits,QObject* context,Callback callback);
+    void changeTransactionCategory(qint64 id,std::optional<qint64> categoryId,QObject* context,Callback callback);
+    void listGoals(QObject* context,Callback callback);
+    void createGoal(const GoalDraft& draft,QObject* context,Callback callback);
+    void updateGoal(qint64 id,qint64 targetCents,const QDate& targetDate,std::optional<qint64> savedCents,QObject* context,Callback callback);
+    QString email() const {return email_;}
     bool authenticated() const {return !token_.isEmpty();}
     QString username() const {return username_;}
     QString role() const {return role_;}
@@ -43,6 +76,6 @@ private:
     QNetworkAccessManager network_;
     QUrl base_;
     QByteArray token_;
-    QString username_,role_;
+    QString username_,role_,email_;
     unsigned generation_=0;
 };
