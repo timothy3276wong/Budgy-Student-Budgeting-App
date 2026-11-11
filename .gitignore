@@ -37,3 +37,7 @@ frontend-qt/Budgy/build-vscode/
 .env
 .env.*
 !.env.example
+
+# Legacy React frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
