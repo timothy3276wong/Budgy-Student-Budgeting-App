@@ -5,6 +5,7 @@
 // Core Qt
 #include <QtGlobal>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 #include <QDate>
 #include <QDateTime>
@@ -16,6 +17,8 @@
 #include <QStandardPaths>
 #include <QDebug>
 #include <QSignalBlocker>
+#include <QVariant>
+
 
 // Widgets and layouts
 #include <QWidget>
@@ -25,7 +28,10 @@
 #include <QPushButton>
 #include <QLineEdit>
 #include <QComboBox>
+#include <QCheckBox>
+#include <QRadioButton>
 #include <QTableWidget>
+#include <QTableWidgetItem>
 #include <QHeaderView>
 #include <QListView>
 #include <QScrollArea>
@@ -34,6 +40,12 @@
 #include <QHBoxLayout>
 #include <QGridLayout>
 #include <QFormLayout>
+#include <QLayout>
+#include <QGroupBox>
+#include <QAbstractItemView>
+#include <QSizePolicy>
+#include <QSpacerItem>
+
 
 // Graphics and styling
 #include <QPixmap>
@@ -46,12 +58,31 @@
 #include <QFont>
 #include <QStyle>
 
+
 // Input and dialogs
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QInputDialog>
 #include <QDialogButtonBox>
 #include <QDateEdit>
 #include <QDoubleSpinBox>
+#include <QSpinBox>
+
+
+// JSON and local data persistence
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QJsonValue>
+#include <QJsonParseError>
+#include <QSaveFile>
+
+
+// UI utilities
+#include <QTimer>
+#include <QScrollBar>
+#include <QEvent>
+#include <QMouseEvent>
 
 // Standard C++ libraries
 #include <algorithm>

@@ -57,8 +57,15 @@ public:
         QVector<DebtEntry> debts;
         QVector<RecentTransaction> transactions;
     };
-
+ 
     void setDashboardData(const DashboardData &data);
+
+    void setStudentFinances(
+    double totalCredits,
+    double tuitionAndFees,
+    double totalFunding,
+    double remainingGap
+);
 
 signals:
     void pageRequested(const QString &pageId);
