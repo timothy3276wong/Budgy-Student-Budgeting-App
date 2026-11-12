@@ -60,11 +60,25 @@ Budgy::Budgy(QWidget *parent): QWidget(parent){
         new BudgetGoals()
     );
 
+    // Create Student Hub and keep a pointer to it
+    StudentHub *studentHub = new StudentHub();
+
     appLayout->addPage(
         "student-hub",
         "Student Hub",
-        new StudentHub()
+        studentHub
     );
+
+    // Send Student Hub financial totals to Dashboard
+    connect(
+        studentHub,
+        &StudentHub::financesChanged,
+        dashboard,
+        &Dashboard::setStudentFinances
+    );
+
+    // Initialize Dashboard with Student Hub totals
+    studentHub->publishFinances();
 
     appLayout->addPage(
         "friends-debt",

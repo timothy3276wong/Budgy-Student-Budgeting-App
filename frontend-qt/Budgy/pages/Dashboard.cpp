@@ -146,10 +146,13 @@ Dashboard::DashboardData Dashboard::sampleData(){
     };
 
     data.finances = {
-        {"Fall Tuition", 6500},
-        {"OSAP / Loans", 2500},
-        {"Scholarships", 1000}
+        {"Total credits", 0.0},
+        {"Course tuition + fees", 0.0},
+        {"Total funding", 0.0},
+        {"Remaining gap", 0.0}
     };
+
+data.metrics.tuitionCosts = 0.0;
 
     data.debts = {
         {"Raman owes you", "5 Big Macs", 25},
@@ -172,6 +175,27 @@ Dashboard::DashboardData Dashboard::sampleData(){
 
     return data;
 }
+
+
+void Dashboard::setStudentFinances(
+    double totalCredits,
+    double tuitionAndFees,
+    double totalFunding,
+    double remainingGap
+)
+{
+    currentData.finances = {
+        {"Total credits", totalCredits},
+        {"Course tuition + fees", tuitionAndFees},
+        {"Total funding", totalFunding},
+        {"Remaining gap", remainingGap}
+    };
+
+    currentData.metrics.tuitionCosts = tuitionAndFees;
+
+    refreshUI();
+}
+
 
 void Dashboard::setDashboardData(const DashboardData &data)
 {
@@ -522,12 +546,13 @@ void Dashboard::refreshUI()
 
     legendLayout->addStretch();
 
+    
     // Update student finances.
     clearLayout(financesLayout);
 
     for (const auto &item : currentData.finances) {
         auto *row = new QHBoxLayout;
-        row->setContentsMargins(0, 7, 0, 7);
+        row->setContentsMargins(0, 9, 0, 9);
 
         row->addWidget(
             makeLabel(item.label, "dashFinanceText")
@@ -535,9 +560,19 @@ void Dashboard::refreshUI()
 
         row->addStretch();
 
+        QString displayValue;
+
+        if (item.label == "Total credits") {
+            displayValue = QString::number(
+                item.amount, 'f', 1
+            );
+        } else {
+            displayValue = money(item.amount);
+        }
+
         row->addWidget(
             makeLabel(
-                "$" + QString::number(item.amount, 'f', 0),
+                displayValue,
                 "dashFinanceAmount"
             )
         );
@@ -550,6 +585,7 @@ void Dashboard::refreshUI()
 
         financesLayout->addWidget(line);
     }
+
 
     // Update money owed.
     clearLayout(debtsLayout);
