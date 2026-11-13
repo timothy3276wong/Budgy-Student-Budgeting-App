@@ -1,6 +1,13 @@
-
 #include "Transactions.h"
 #include "../components/QtIncludes.h"
+
+#include <QDateTime>
+#include <QLocale>
+#include <QFrame>
+#include <QStyle>
+#include <QListView>
+#include <algorithm>
+#include <cmath>
 
 // Transaction categories and filters
 static const QStringList CATEGORIES = {
@@ -8,510 +15,670 @@ static const QStringList CATEGORIES = {
 };
 
 static const QStringList FILTERS = {
-    "All", "Income", "Expenses", "Student Fees",
-    "Groceries", "Housing"
+    "All", "Income", "Expenses", "Student Fees", "Groceries", "Housing"
 };
 
-// Creates the Transactions page
-Transactions::Transactions(QWidget *parent)
-    : QWidget(parent)
-{
-    setObjectName("transactionsPage");
 
-    loadSampleTransactions();
-    setupUI();
-    refreshTransactions();
+
+
+AddTransactionModal::AddTransactionModal(QWidget *parent) : QDialog(parent) {
+    setWindowTitle("Add Transaction");
+    setModal(true);
+    setFixedWidth(440);
+    setObjectName("txModal");
+
+    QVBoxLayout *mainLayout = new QVBoxLayout(this);
+    mainLayout->setContentsMargins(24, 24, 24, 24);
+    mainLayout->setSpacing(14);
+
+    QLabel *title = new QLabel("Add Transaction");
+    title->setObjectName("modalTitle");
+    mainLayout->addWidget(title);
+
+    // Name Field
+    QVBoxLayout *nameBox = new QVBoxLayout();
+    nameBox->setSpacing(6);
+    QLabel *nameLbl = new QLabel("Name");
+    nameLbl->setObjectName("modalLabel");
+    nameInput = new QLineEdit();
+    nameInput->setPlaceholderText("e.g. Metro");
+    nameInput->setObjectName("modalInput");
+    nameBox->addWidget(nameLbl);
+    nameBox->addWidget(nameInput);
+    mainLayout->addLayout(nameBox);
+
+    // Row 1: Type & Amount
+    QHBoxLayout *row1 = new QHBoxLayout();
+    row1->setSpacing(12);
+
+    QVBoxLayout *typeBox = new QVBoxLayout();
+    typeBox->setSpacing(6);
+    QLabel *typeLbl = new QLabel("Type");
+    typeLbl->setObjectName("modalLabel");
+    typeSelect = new QComboBox();
+    typeSelect->addItem("Purchase", "expense");
+    typeSelect->addItem("Income", "income");
+    typeSelect->setObjectName("modalInput");
+    typeBox->addWidget(typeLbl);
+    typeBox->addWidget(typeSelect);
+
+    QVBoxLayout *amountBox = new QVBoxLayout();
+    amountBox->setSpacing(6);
+    QLabel *amountLbl = new QLabel("Amount ($)");
+    amountLbl->setObjectName("modalLabel");
+    amountInput = new QLineEdit();
+    amountInput->setPlaceholderText("0.00");
+    amountInput->setObjectName("modalInput");
+    amountBox->addWidget(amountLbl);
+    amountBox->addWidget(amountInput);
+
+    row1->addLayout(typeBox, 1);
+    row1->addLayout(amountBox, 1);
+    mainLayout->addLayout(row1);
+
+    // Row 2: Category & Date
+    QHBoxLayout *row2 = new QHBoxLayout();
+    row2->setSpacing(12);
+
+    QVBoxLayout *catBox = new QVBoxLayout();
+    catBox->setSpacing(6);
+    QLabel *catLbl = new QLabel("Category");
+    catLbl->setObjectName("modalLabel");
+    categorySelect = new QComboBox();
+    categorySelect->addItems(CATEGORIES);
+    categorySelect->setCurrentText("Groceries");
+    categorySelect->setObjectName("modalInput");
+    catBox->addWidget(catLbl);
+    catBox->addWidget(categorySelect);
+
+    QVBoxLayout *dateBox = new QVBoxLayout();
+    dateBox->setSpacing(6);
+    QLabel *dateLbl = new QLabel("Date");
+    dateLbl->setObjectName("modalLabel");
+    dateInput = new QDateEdit(QDate::currentDate());
+    dateInput->setCalendarPopup(true);
+    dateInput->setDisplayFormat("yyyy-MM-dd");
+    dateInput->setObjectName("modalInput");
+    dateBox->addWidget(dateLbl);
+    dateBox->addWidget(dateInput);
+
+    row2->addLayout(catBox, 1);
+    row2->addLayout(dateBox, 1);
+    mainLayout->addLayout(row2);
+
+    // Error Message Label
+    errorLabel = new QLabel();
+    errorLabel->setObjectName("modalError");
+    errorLabel->hide();
+    mainLayout->addWidget(errorLabel);
+
+    // Cancel & Add Buttons
+    QHBoxLayout *actions = new QHBoxLayout();
+    actions->addStretch();
+    actions->setSpacing(10);
+
+    QPushButton *cancelBtn = new QPushButton("Cancel");
+    cancelBtn->setObjectName("txBtnSecondary");
+    cancelBtn->setCursor(Qt::PointingHandCursor);
+
+    QPushButton *addBtn = new QPushButton("Add");
+    addBtn->setObjectName("modalAddBtn");
+    addBtn->setCursor(Qt::PointingHandCursor);
+
+    actions->addWidget(cancelBtn);
+    actions->addWidget(addBtn);
+    mainLayout->addLayout(actions);
+
+    connect(cancelBtn, &QPushButton::clicked, this, &QDialog::reject);
+    connect(addBtn, &QPushButton::clicked, this, &AddTransactionModal::handleSubmit);
 }
 
-// Initial sample transactions from the React frontend
-void Transactions::loadSampleTransactions()
-{
+// Validates the form and builds the new transaction
+void AddTransactionModal::handleSubmit() {
+    QString trimmedName = nameInput->text().trimmed();
+    if (trimmedName.isEmpty()) {
+        errorLabel->setText("Please enter a name.");
+        errorLabel->show();
+        return;
+    }
+
+    bool ok = false;
+    double val = amountInput->text().toDouble(&ok);
+    if (!ok || val <= 0.0) {
+        errorLabel->setText("Please enter an amount greater than 0.");
+        errorLabel->show();
+        return;
+    }
+
+    // Income is positive; purchases are negative
+    bool isIncome = (typeSelect->currentData().toString() == "income");
+    createdTx.id = QDateTime::currentMSecsSinceEpoch();
+    createdTx.name = trimmedName;
+    createdTx.category = categorySelect->currentText();
+    createdTx.date = dateInput->date();
+    createdTx.amount = isIncome ? val : -val;
+
+    accept();
+}
+
+Transaction AddTransactionModal::getNewTransaction() const {
+    return createdTx;
+}
+
+
+
+
+// Create Transactions page
+Transactions::Transactions(QWidget *parent) : QWidget(parent) {
+    setObjectName("txPage");
+    seedInitialTransactions();
+    setupUi();
+    applyStyles();
+    refreshUI();
+}
+
+// Hardcode examples
+void Transactions::seedInitialTransactions() {
     transactions = {
-        {1, "Metro", "Groceries", QDate(2026, 9, 24), -65.00},
-        {2, "Kingston Landlords", "Housing", QDate(2026, 9, 23), -700.00},
-        {3, "Stages", "Expenses", QDate(2026, 9, 15), -15.00},
-        {4, "McDonald's (Job)", "Income", QDate(2026, 9, 6), 125.00},
-        {5, "Queen's Tuition", "Student Fees", QDate(2026, 9, 5), -3200.00},
-        {6, "Food Basics", "Groceries", QDate(2026, 9, 4), -48.35},
-        {7, "OSAP Disbursement", "Income", QDate(2026, 9, 2), 2800.00},
-        {8, "Campus Bookstore", "Student Fees", QDate(2026, 9, 1), -182.40},
-        {9, "Utilities Kingston", "Housing", QDate(2026, 8, 30), -86.12},
-        {10, "Spotify", "Expenses", QDate(2026, 8, 28), -6.99},
-        {11, "No Frills", "Groceries", QDate(2026, 8, 26), -52.80},
-        {12, "McDonald's (Job)", "Income", QDate(2026, 8, 23), 140.00},
-        {13, "Kingston Transit", "Expenses", QDate(2026, 8, 20), -26.00},
-        {14, "Student Activity Fee", "Student Fees", QDate(2026, 8, 18), -95.00},
-        {15, "Kingston Landlords", "Housing", QDate(2026, 8, 15), -700.00}
+        {1,  "Metro",                 "Groceries",    QDate(2026, 9, 24), -65.00},
+        {2,  "Kingston Landlords",    "Housing",      QDate(2026, 9, 23), -700.00},
+        {3,  "Stages",                "Expenses",     QDate(2026, 9, 15), -15.00},
+        {4,  "McDonald's (Job)",      "Income",       QDate(2026, 9, 6),   125.00},
+        {5,  "Queen's Tuition",       "Student Fees", QDate(2026, 9, 5),  -3200.00},
+        {6,  "Food Basics",           "Groceries",    QDate(2026, 9, 4),  -48.35},
+        {7,  "OSAP Disbursement",     "Income",       QDate(2026, 9, 2),   2800.00},
+        {8,  "Campus Bookstore",      "Student Fees", QDate(2026, 9, 1),  -182.40},
+        {9,  "Utilities Kingston",    "Housing",      QDate(2026, 8, 30), -86.12},
+        {10, "Spotify",               "Expenses",     QDate(2026, 8, 28), -6.99},
+        {11, "No Frills",             "Groceries",    QDate(2026, 8, 26), -52.80},
+        {12, "McDonald's (Job)",      "Income",       QDate(2026, 8, 23),  140.00},
+        {13, "Kingston Transit",      "Expenses",     QDate(2026, 8, 20), -26.00},
+        {14, "Student Activity Fee",  "Student Fees", QDate(2026, 8, 18), -95.00},
+        {15, "Kingston Landlords",    "Housing",      QDate(2026, 8, 15), -700.00}
     };
 }
 
-// Builds the Transactions interface
-void Transactions::setupUI()
-{
-    QVBoxLayout *mainLayout = new QVBoxLayout(this);
-    mainLayout->setContentsMargins(24, 24, 24, 24);
-    mainLayout->setSpacing(28);
+// transactio interface
+void Transactions::setupUi() {
+    QVBoxLayout *pageLayout = new QVBoxLayout(this);
+    pageLayout->setContentsMargins(24, 24, 24, 24);
+    pageLayout->setSpacing(28);
 
-    // Search and Add Transaction toolbar
-    QHBoxLayout *toolbar = new QHBoxLayout();
-    toolbar->setSpacing(28);
-    toolbar->addStretch();
+    // tolobar
+    QHBoxLayout *toolbarLayout = new QHBoxLayout();
+    toolbarLayout->addStretch();
+    toolbarLayout->setSpacing(28);
 
-    searchInput = new QLineEdit(this);
-    searchInput->setObjectName("txSearch");
+    QFrame *searchContainer = new QFrame();
+    searchContainer->setObjectName("txSearch");
+    searchContainer->setFixedSize(285, 50);
+    QHBoxLayout *searchLayout = new QHBoxLayout(searchContainer);
+    searchLayout->setContentsMargins(18, 0, 18, 0);
+
+    searchInput = new QLineEdit();
     searchInput->setPlaceholderText("Search Transactions");
-    searchInput->setFixedSize(285, 50);
-    toolbar->addWidget(searchInput);
+    searchInput->setObjectName("txSearchInput");
+    searchLayout->addWidget(searchInput);
 
-    QPushButton *addButton = new QPushButton("+ Add Transaction", this);
-    addButton->setObjectName("txAddButton");
-    addButton->setFixedHeight(50);
-    addButton->setCursor(Qt::PointingHandCursor);
-    toolbar->addWidget(addButton);
+    QPushButton *addBtn = new QPushButton("+ Add Transaction");
+    addBtn->setObjectName("txAddBtn");
+    addBtn->setFixedHeight(50);
+    addBtn->setCursor(Qt::PointingHandCursor);
 
-    mainLayout->addLayout(toolbar);
+    toolbarLayout->addWidget(searchContainer);
+    toolbarLayout->addWidget(addBtn);
+    pageLayout->addLayout(toolbarLayout);
 
-    // Category filter buttons
-    QHBoxLayout *filtersLayout = new QHBoxLayout();
-    filtersLayout->setSpacing(14);
-
-    for (const QString &category : FILTERS) {
-        QPushButton *button = new QPushButton(category, this);
-        button->setObjectName("txFilter");
-        button->setProperty("active", category == currentFilter);
-        button->setCursor(Qt::PointingHandCursor);
-
-        filterButtons.append(button);
-        filtersLayout->addWidget(button);
-
-        connect(button, &QPushButton::clicked,
-                this, [this, category]() {
-                    updateFilter(category);
-                });
+    // filter
+    filterLayout = new QHBoxLayout();
+    filterLayout->setSpacing(22);
+    for (const QString &f : FILTERS) {
+        QPushButton *chip = new QPushButton(f);
+        chip->setObjectName("txChip");
+        chip->setProperty("active", f == currentFilter);
+        chip->setCursor(Qt::PointingHandCursor);
+        connect(chip, &QPushButton::clicked, this, [this, f]() {
+            onFilterClicked(f);
+        });
+        filterButtons.append(chip);
+        filterLayout->addWidget(chip);
     }
+    filterLayout->addStretch();
+    pageLayout->addLayout(filterLayout);
 
-    filtersLayout->addStretch();
-    mainLayout->addLayout(filtersLayout);
-
-    // Recent Transactions card
-    QFrame *card = new QFrame(this);
+    //Transactions card and table
+    QFrame *card = new QFrame();
     card->setObjectName("txCard");
-
     QVBoxLayout *cardLayout = new QVBoxLayout(card);
     cardLayout->setContentsMargins(0, 0, 0, 0);
     cardLayout->setSpacing(0);
 
-    QLabel *cardTitle = new QLabel("Recent Transactions", card);
+    QLabel *cardTitle = new QLabel("Recent Transactions");
     cardTitle->setObjectName("txCardTitle");
     cardLayout->addWidget(cardTitle);
 
-    // Transactions table
-    transactionTable = new QTableWidget(card);
-    transactionTable->setObjectName("txTable");
-    transactionTable->setColumnCount(4);
-    transactionTable->setHorizontalHeaderLabels({
-        "Transaction", "Category", "Date", "Amount"
-    });
+    // Table Header
+    QFrame *headerRow = new QFrame();
+    headerRow->setObjectName("txRowHead");
+    headerRow->setMinimumHeight(44);
+    QHBoxLayout *headLayout = new QHBoxLayout(headerRow);
+    headLayout->setContentsMargins(34, 0, 30, 0);
 
-    transactionTable->setRowCount(0);
-    transactionTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    transactionTable->setSelectionMode(QAbstractItemView::NoSelection);
-    transactionTable->setFocusPolicy(Qt::NoFocus);
-    transactionTable->setShowGrid(false);
-    transactionTable->verticalHeader()->hide();
+    QLabel *hTx = new QLabel("Transaction");
+    QLabel *hCat = new QLabel("Category");
+    QLabel *hDate = new QLabel("Date");
+    QLabel *hAmt = new QLabel("Amount");
+    headLayout->addWidget(hTx, 24);
+    headLayout->addWidget(hCat, 10);
+    headLayout->addWidget(hDate, 11);
+    headLayout->addWidget(hAmt, 10);
+    cardLayout->addWidget(headerRow);
 
-    transactionTable->horizontalHeader()->setSectionResizeMode(
-        0, QHeaderView::Stretch
-    );
-    transactionTable->horizontalHeader()->setSectionResizeMode(
-        1, QHeaderView::Stretch
-    );
-    transactionTable->horizontalHeader()->setSectionResizeMode(
-        2, QHeaderView::Stretch
-    );
-    transactionTable->horizontalHeader()->setSectionResizeMode(
-        3, QHeaderView::Stretch
-    );
+    // Table Rows Container
+    QWidget *rowsWidget = new QWidget();
+    rowsContainerLayout = new QVBoxLayout(rowsWidget);
+    rowsContainerLayout->setContentsMargins(18, 0, 18, 0);
+    rowsContainerLayout->setSpacing(0);
+    cardLayout->addWidget(rowsWidget);
 
-    transactionTable->horizontalHeader()->setFixedHeight(44);
-    transactionTable->verticalHeader()->setDefaultSectionSize(54);
-
-    cardLayout->addWidget(transactionTable);
-
-    // Pagination footer
-    QWidget *footer = new QWidget(card);
+    // Pagination Footer
+    QFrame *footer = new QFrame();
     footer->setObjectName("txFooter");
-
     QHBoxLayout *footerLayout = new QHBoxLayout(footer);
     footerLayout->setContentsMargins(24, 14, 24, 14);
 
-    paginationLabel = new QLabel(footer);
-    paginationLabel->setObjectName("txPagination");
-    footerLayout->addWidget(paginationLabel);
+    footerInfoLabel = new QLabel();
+    footerInfoLabel->setObjectName("txFooterLabel");
 
+    QHBoxLayout *pagerLayout = new QHBoxLayout();
+    pagerLayout->setSpacing(22);
+    backBtn = new QPushButton("Back");
+    backBtn->setObjectName("txPagerBtn");
+    backBtn->setCursor(Qt::PointingHandCursor);
+
+    nextBtn = new QPushButton("Next");
+    nextBtn->setObjectName("txPagerBtn");
+    nextBtn->setCursor(Qt::PointingHandCursor);
+
+    pagerLayout->addWidget(backBtn);
+    pagerLayout->addWidget(nextBtn);
+
+    footerLayout->addWidget(footerInfoLabel);
     footerLayout->addStretch();
-
-    backButton = new QPushButton("Back", footer);
-    backButton->setObjectName("txPagerButton");
-
-    nextButton = new QPushButton("Next", footer);
-    nextButton->setObjectName("txPagerButton");
-
-    footerLayout->addWidget(backButton);
-    footerLayout->addSpacing(12);
-    footerLayout->addWidget(nextButton);
-
+    footerLayout->addLayout(pagerLayout);
     cardLayout->addWidget(footer);
-    mainLayout->addWidget(card);
 
-    mainLayout->addStretch();
+    pageLayout->addWidget(card);
+    pageLayout->addStretch();
 
     // Button and search connections
-    connect(searchInput, &QLineEdit::textChanged,
-            this, &Transactions::updateSearch);
-
-    connect(addButton, &QPushButton::clicked,
-            this, &Transactions::openAddTransaction);
-
-    connect(backButton, &QPushButton::clicked,
-            this, &Transactions::previousPage);
-
-    connect(nextButton, &QPushButton::clicked,
-            this, &Transactions::nextPage);
+    connect(searchInput, &QLineEdit::textChanged, this, &Transactions::onSearchChanged);
+    connect(addBtn, &QPushButton::clicked, this, &Transactions::onOpenAddModal);
+    connect(backBtn, &QPushButton::clicked, this, &Transactions::onPrevPage);
+    connect(nextBtn, &QPushButton::clicked, this, &Transactions::onNextPage);
 }
 
-// Live transaction search
-void Transactions::updateSearch(const QString &text)
-{
-    currentSearch = text.trimmed();
-    currentPage = 1;
-    refreshTransactions();
-}
+// Applies the category filter and search, newest first
+QVector<Transaction> Transactions::getFilteredTransactions() const {
+    QString q = currentSearch.trimmed().toLower();
+    QVector<Transaction> result;
 
-// Updates the selected category filter
-void Transactions::updateFilter(const QString &category)
-{
-    currentFilter = category;
-    currentPage = 1;
-
-    updateFilterButtons();
-    refreshTransactions();
-}
-
-// Updates the selected filter's appearance
-void Transactions::updateFilterButtons()
-{
-    for (QPushButton *button : filterButtons) {
-        bool active = button->text() == currentFilter;
-        button->setProperty("active", active);
-
-        // Reapply styling after the property changes
-        button->style()->unpolish(button);
-        button->style()->polish(button);
-        button->update();
+    for (const Transaction &t : transactions) {
+        if (currentFilter != "All" && t.category != currentFilter) {
+            continue;
+        }
+        if (!q.isEmpty() &&
+            !t.name.toLower().contains(q) &&
+            !t.category.toLower().contains(q)) {
+            continue;
+        }
+        result.append(t);
     }
+
+    std::sort(result.begin(), result.end(), [](const Transaction &a, const Transaction &b) {
+        return a.date > b.date;
+    });
+
+    return result;
 }
 
 // Displays filtered and paginated transactions
-void Transactions::refreshTransactions()
-{
-    QVector<Transaction> filtered;
-
-    // Apply category and search filters
-    for (const Transaction &transaction : transactions) {
-        bool matchesCategory =
-            currentFilter == "All" ||
-            transaction.category == currentFilter;
-
-        bool matchesSearch =
-            currentSearch.isEmpty() ||
-            transaction.name.contains(currentSearch, Qt::CaseInsensitive) ||
-            transaction.category.contains(currentSearch, Qt::CaseInsensitive);
-
-        if (matchesCategory && matchesSearch) {
-            filtered.append(transaction);
-        }
+void Transactions::refreshUI() {
+    // Update the selected filter's appearance
+    for (QPushButton *btn : filterButtons) {
+        btn->setProperty("active", btn->text() == currentFilter);
+        btn->style()->unpolish(btn);
+        btn->style()->polish(btn);
     }
 
-    // Sort newest transactions first
-    std::sort(filtered.begin(), filtered.end(),
-              [](const Transaction &a, const Transaction &b) {
-                  return a.date > b.date;
-              });
+    // Clear the existing rows
+    QLayoutItem *child;
+    while ((child = rowsContainerLayout->takeAt(0)) != nullptr) {
+        if (child->widget()) {
+            child->widget()->deleteLater();
+        }
+        delete child;
+    }
 
-    int totalItems = filtered.size();
-    int totalPages = qMax(1, (totalItems + PAGE_SIZE - 1) / PAGE_SIZE);
-
-    currentPage = qBound(1, currentPage, totalPages);
-
+    QVector<Transaction> filtered = getFilteredTransactions();
+    int totalPages = std::max(1, static_cast<int>(std::ceil(static_cast<double>(filtered.size()) / PAGE_SIZE)));
+    currentPage = std::min(currentPage, totalPages);
     int start = (currentPage - 1) * PAGE_SIZE;
-    int count = qMin(PAGE_SIZE, totalItems - start);
+    int end = std::min(start + PAGE_SIZE, static_cast<int>(filtered.size()));
 
-    // Remove the merged empty-state cell before rebuilding the table.
-    transactionTable->clearSpans();
-    transactionTable->setRowCount(count);
+    if (filtered.isEmpty()) {
+        // Empty-state message when nothing matches
+        QLabel *emptyLbl = new QLabel("No transactions found.");
+        emptyLbl->setObjectName("txEmpty");
+        emptyLbl->setAlignment(Qt::AlignCenter);
+        rowsContainerLayout->addWidget(emptyLbl);
+    } else {
+        QLocale locale(QLocale::English, QLocale::UnitedStates);
 
-    // Populate the visible transaction rows
-    for (int row = 0; row < count; ++row) {
-        const Transaction &transaction = filtered[start + row];
+        for (int i = start; i < end; ++i) {
+            const Transaction &t = filtered[i];
 
-        // Transaction name
-        QTableWidgetItem *nameItem =
-            new QTableWidgetItem(transaction.name);
-        transactionTable->setItem(row, 0, nameItem);
+            QFrame *rowFrame = new QFrame();
+            rowFrame->setObjectName("txRow");
+            rowFrame->setMinimumHeight(54);
+            QHBoxLayout *rowLayout = new QHBoxLayout(rowFrame);
+            rowLayout->setContentsMargins(6, 0, 6, 0);
 
-        // Editable category dropdown
-        QComboBox *categoryBox = new QComboBox(transactionTable);
-        categoryBox->setObjectName("txCategory");
-        categoryBox->addItems(CATEGORIES);
-        categoryBox->setCurrentText(transaction.category);
+            // Transaction name
+            QLabel *nameLbl = new QLabel(t.name);
+            nameLbl->setObjectName("txName");
 
-        int transactionId = transaction.id;
+            // Editable category dropdown
+            QWidget *catHolder = new QWidget();
+            QHBoxLayout *catLayout = new QHBoxLayout(catHolder);
+            catLayout->setContentsMargins(0, 0, 0, 0);
 
-        connect(categoryBox, &QComboBox::currentTextChanged,
-                this, [this, transactionId](const QString &category) {
-                    changeCategory(transactionId, category);
-                });
+            QComboBox *catCombo = new QComboBox();
+            catCombo->addItems(CATEGORIES);
+            catCombo->setCurrentText(t.category);
+            catCombo->setCursor(Qt::PointingHandCursor);
+            QString catColor = getCategoryColor(t.category);
+            catCombo->setStyleSheet(QString(
+                                        "QComboBox {"
+                                        "  color: %1; font-weight: 600; font-size: 14px;"
+                                        "  background: transparent; border: 1px solid transparent;"
+                                        "  border-radius: 12px; padding: 4px 8px;"
+                                        "}"
+                                        "QComboBox:hover { background: rgba(0, 0, 0, 0.05); }"
+                                        ).arg(catColor));
 
-        transactionTable->setCellWidget(row, 1, categoryBox);
+            qint64 txId = t.id;
+            connect(catCombo, &QComboBox::currentTextChanged, this, [this, txId](const QString &newCat) {
+                for (Transaction &item : transactions) {
+                    if (item.id == txId) {
+                        item.category = newCat;
+                        break;
+                    }
+                }
 
-        // Transaction date
-        QTableWidgetItem *dateItem =
-            new QTableWidgetItem(formatDate(transaction.date));
-        transactionTable->setItem(row, 2, dateItem);
 
-        // Transaction amount
-        QTableWidgetItem *amountItem =
-            new QTableWidgetItem(formatAmount(transaction.amount));
 
-        amountItem->setTextAlignment(
-            Qt::AlignRight | Qt::AlignVCenter
-        );
+                refreshUI();
+            });
+            catLayout->addWidget(catCombo);
+            catLayout->addStretch();
 
-        if (transaction.amount < 0) {
-            amountItem->setForeground(QColor("#e5484d"));
-        } else {
-            amountItem->setForeground(QColor("#3ccf4e"));
+            // Transaction date
+            QLabel *dateLbl = new QLabel(locale.toString(t.date, "MMM d, yyyy"));
+            dateLbl->setObjectName("txDate");
+
+            // Transaction amount
+            QLabel *amtLbl = new QLabel(formatAmount(t.amount));
+            amtLbl->setObjectName(t.amount < 0 ? "txAmountNeg" : "txAmountPos");
+
+            rowLayout->addWidget(nameLbl, 24);
+            rowLayout->addWidget(catHolder, 10);
+            rowLayout->addWidget(dateLbl, 11);
+            rowLayout->addWidget(amtLbl, 10);
+
+            rowsContainerLayout->addWidget(rowFrame);
         }
-
-        transactionTable->setItem(row, 3, amountItem);
     }
-
-    // Show empty-state message when nothing matches
-    if (totalItems == 0) {
-        transactionTable->setRowCount(1);
-        transactionTable->setSpan(0, 0, 1, 4);
-
-        QTableWidgetItem *emptyItem =
-            new QTableWidgetItem("No transactions found.");
-
-        emptyItem->setTextAlignment(Qt::AlignCenter);
-        emptyItem->setForeground(QColor("#8a8a8a"));
-
-        transactionTable->setItem(0, 0, emptyItem);
-    }
-
-    // Fit the table to the header and visible rows, avoiding blank space.
-    int displayedRows = transactionTable->rowCount();
-    int tableHeight =
-        transactionTable->horizontalHeader()->height()
-        + displayedRows * transactionTable->verticalHeader()->defaultSectionSize()
-        + 2 * transactionTable->frameWidth();
-    transactionTable->setFixedHeight(tableHeight);
 
     // Update pagination information
-    int firstItem = totalItems == 0 ? 0 : start + 1;
-    int lastItem = start + count;
+    int firstShown = filtered.isEmpty() ? 0 : start + 1;
+    footerInfoLabel->setText(QString("Showing %1 to %2 of %3 items")
+                                 .arg(firstShown)
+                                 .arg(end)
+                                 .arg(filtered.size()));
 
-    paginationLabel->setText(
-        QString("Showing %1 to %2 of %3 items")
-            .arg(firstItem)
-            .arg(lastItem)
-            .arg(totalItems)
-    );
+    backBtn->setEnabled(currentPage > 1);
+    nextBtn->setEnabled(currentPage < totalPages);
+}
 
-    backButton->setEnabled(currentPage > 1);
-    nextButton->setEnabled(currentPage < totalPages);
+// Color used for each category's label
+QString Transactions::getCategoryColor(const QString &category) const {
+    if (category == "Groceries")    return "#4ccd7a";
+    if (category == "Housing")      return "#5b7cff";
+    if (category == "Expenses")     return "#ff9f2e";
+    if (category == "Income")       return "#9b6cff";
+    if (category == "Student Fees") return "#e0559a";
+    return "#1d1b20";
+}
+
+// Formats amounts as +$125.00 or -$65.00
+QString Transactions::formatAmount(double amount) const {
+    QString sign = amount < 0 ? "-" : "+";
+    QLocale locale(QLocale::English, QLocale::UnitedStates);
+    return QString("%1$%2").arg(sign, locale.toString(std::abs(amount), 'f', 2));
+}
+
+// Live transaction search
+void Transactions::onSearchChanged(const QString &text) {
+    currentSearch = text;
+    currentPage = 1;
+    refreshUI();
+}
+
+// Updates the selected category filter
+void Transactions::onFilterClicked(const QString &category) {
+    currentFilter = category;
+    currentPage = 1;
+    refreshUI();
+}
+
+// Opens the Add Transaction popup
+void Transactions::onOpenAddModal() {
+    AddTransactionModal modal(this);
+    modal.setStyleSheet(this->styleSheet());
+    if (modal.exec() == QDialog::Accepted) {
+        transactions.prepend(modal.getNewTransaction());
+
+        // TIMOTHY : BACKEND
+
+        currentFilter = "All";
+        currentPage = 1;
+        refreshUI();
+    }
 }
 
 // Previous page
-void Transactions::previousPage()
-{
+void Transactions::onPrevPage() {
     if (currentPage > 1) {
-        --currentPage;
-        refreshTransactions();
+        currentPage--;
+        refreshUI();
     }
 }
 
 // Next page
-void Transactions::nextPage()
-{
-    ++currentPage;
-    refreshTransactions();
+void Transactions::onNextPage() {
+    currentPage++;
+    refreshUI();
 }
 
-// Updates a transaction's category
-void Transactions::changeCategory(int transactionId,
-                                  const QString &category)
-{
-    for (Transaction &transaction : transactions) {
-        if (transaction.id == transactionId) {
-            transaction.category = category;
-            break;
+
+void Transactions::applyStyles() {
+    setStyleSheet(R"(
+        QWidget#txPage {
+            background-color: #f8f7fa;
+            font-family: "Poppins", "Inter", "Segoe UI", sans-serif;
+            color: #1d1b20;
         }
-    }
-
-    // TODO: BACKEND INTEGRATION
-    // Persist the category change when the backend is ready.
-
-    refreshTransactions();
-}
-
-// Formats a date for display
-QString Transactions::formatDate(const QDate &date) const
-{
-    return QLocale(QLocale::English, QLocale::UnitedStates)
-        .toString(date, "MMM d, yyyy");
-}
-
-// Formats amounts as +$125.00 or -$65.00
-QString Transactions::formatAmount(double amount) const
-{
-    QString sign = amount < 0 ? "-" : "+";
-
-    QString value = QLocale(QLocale::English, QLocale::UnitedStates)
-                        .toString(qAbs(amount), 'f', 2);
-
-    return sign + "$" + value;
-}
-
-// Opens the Add Transaction popup
-void Transactions::openAddTransaction()
-{
-    QDialog dialog(this);
-    dialog.setWindowTitle("Add Transaction");
-    dialog.setObjectName("txModal");
-    dialog.setMinimumWidth(440);
-
-    QVBoxLayout *dialogLayout = new QVBoxLayout(&dialog);
-    dialogLayout->setContentsMargins(24, 24, 24, 24);
-    dialogLayout->setSpacing(14);
-
-    QLabel *heading = new QLabel("Add Transaction", &dialog);
-    heading->setObjectName("txModalHeading");
-    dialogLayout->addWidget(heading);
-
-    // Transaction name
-    QLineEdit *nameInput = new QLineEdit(&dialog);
-    nameInput->setPlaceholderText("e.g. Metro");
-
-    // Transaction type
-    QComboBox *typeInput = new QComboBox(&dialog);
-    typeInput->addItems({"Purchase", "Income"});
-
-    // Amount
-    QDoubleSpinBox *amountInput = new QDoubleSpinBox(&dialog);
-    amountInput->setRange(0.00, 1000000000.00);
-    amountInput->setDecimals(2);
-    amountInput->setPrefix("$");
-
-    // Category
-    QComboBox *categoryInput = new QComboBox(&dialog);
-    categoryInput->addItems(CATEGORIES);
-    categoryInput->setCurrentText("Groceries");
-
-    // Date
-    QDateEdit *dateInput = new QDateEdit(QDate::currentDate(), &dialog);
-    dateInput->setCalendarPopup(true);
-    dateInput->setDisplayFormat("MMM d, yyyy");
-
-    // Form layout
-    QFormLayout *formLayout = new QFormLayout();
-    formLayout->setSpacing(12);
-    formLayout->addRow("Name", nameInput);
-    formLayout->addRow("Type", typeInput);
-    formLayout->addRow("Amount ($)", amountInput);
-    formLayout->addRow("Category", categoryInput);
-    formLayout->addRow("Date", dateInput);
-
-    dialogLayout->addLayout(formLayout);
-
-    // Validation error
-    QLabel *errorLabel = new QLabel(&dialog);
-    errorLabel->setObjectName("txModalError");
-    errorLabel->setWordWrap(true);
-    errorLabel->hide();
-    dialogLayout->addWidget(errorLabel);
-
-    // Cancel and Add buttons
-    QHBoxLayout *actions = new QHBoxLayout();
-    actions->addStretch();
-
-    QPushButton *cancelButton = new QPushButton("Cancel", &dialog);
-    cancelButton->setObjectName("txCancelButton");
-
-    QPushButton *submitButton = new QPushButton("Add", &dialog);
-    submitButton->setObjectName("txAddButton");
-
-    actions->addWidget(cancelButton);
-    actions->addWidget(submitButton);
-
-    dialogLayout->addLayout(actions);
-
-    connect(cancelButton, &QPushButton::clicked,
-            &dialog, &QDialog::reject);
-
-    connect(submitButton, &QPushButton::clicked,
-            &dialog, [&, this]() {
-
-                QString name = nameInput->text().trimmed();
-                double amount = amountInput->value();
-
-                if (name.isEmpty()) {
-                    errorLabel->setText("Please enter a name.");
-                    errorLabel->show();
-                    return;
-                }
-
-                if (amount <= 0) {
-                    errorLabel->setText(
-                        "Please enter an amount greater than 0."
-                    );
-                    errorLabel->show();
-                    return;
-                }
-
-                // Generate a unique local transaction ID
-                int newId = 1;
-                for (const Transaction &transaction : transactions) {
-                    newId = qMax(newId, transaction.id + 1);
-                }
-
-                // Income is positive; purchases are negative
-                if (typeInput->currentText() == "Purchase") {
-                    amount = -amount;
-                }
-
-                Transaction newTransaction = {
-                    newId,
-                    name,
-                    categoryInput->currentText(),
-                    dateInput->date(),
-                    amount
-                };
-
-                transactions.prepend(newTransaction);
-
-                // TODO: BACKEND INTEGRATION
-                // Save the new transaction when the backend is ready.
-
-                currentFilter = "All";
-                currentPage = 1;
-                updateFilterButtons();
-                refreshTransactions();
-
-                dialog.accept();
-            });
-
-    dialog.exec();
+        QFrame#txSearch {
+            background-color: #ece6f0;
+            border-radius: 14px;
+        }
+        QLineEdit#txSearchInput {
+            border: none;
+            background: transparent;
+            font-size: 14px;
+            color: #1d1b20;
+        }
+        QPushButton#txAddBtn {
+            background-color: #2b35d9;
+            color: #ffffff;
+            border: none;
+            border-radius: 10px;
+            padding: 0 20px;
+            font-size: 18px;
+            font-weight: 500;
+        }
+        QPushButton#txAddBtn:hover {
+            background-color: #3843ec;
+        }
+        QPushButton#txChip {
+            background-color: #ffffff;
+            border: none;
+            border-radius: 20px;
+            padding: 10px 24px;
+            font-size: 16px;
+            color: #1d1b20;
+        }
+        QPushButton#txChip:hover {
+            background-color: #f3f3f8;
+        }
+        QPushButton#txChip[active="true"] {
+            background-color: #8ec5f5;
+            color: #ffffff;
+            padding: 10px 16px;
+        }
+        QFrame#txCard {
+            background-color: #ffffff;
+            border-radius: 8px;
+            border: 1px solid #e4e4e4;
+        }
+        QLabel#txCardTitle {
+            padding: 20px 24px 14px 24px;
+            font-size: 17px;
+            font-weight: 600;
+            color: #1d1b20;
+        }
+        QFrame#txRowHead {
+            background-color: #f5f5f5;
+        }
+        QFrame#txRowHead QLabel {
+            color: #8a8a8a;
+            font-size: 15px;
+        }
+        QFrame#txRow {
+            border-bottom: 1px solid #e4e4e4;
+        }
+        QLabel#txName {
+            font-size: 15px;
+            padding-left: 14px;
+            color: #1d1b20;
+        }
+        QLabel#txDate {
+            color: #8a8a8a;
+            font-size: 15px;
+        }
+        QLabel#txAmountNeg {
+            font-family: "JetBrains Mono", "Courier New", monospace;
+            font-weight: 600;
+            font-size: 15px;
+            color: #e5484d;
+        }
+        QLabel#txAmountPos {
+            font-family: "JetBrains Mono", "Courier New", monospace;
+            font-weight: 600;
+            font-size: 15px;
+            color: #3ccf4e;
+        }
+        QLabel#txEmpty {
+            color: #8a8a8a;
+            padding: 32px 0;
+            font-size: 15px;
+        }
+        QFrame#txFooter {
+            background-color: #f5f5f5;
+            border-bottom-left-radius: 8px;
+            border-bottom-right-radius: 8px;
+        }
+        QLabel#txFooterLabel {
+            color: #8a8a8a;
+            font-size: 15px;
+        }
+        QPushButton#txPagerBtn {
+            background-color: #ffffff;
+            border: 1px solid #e4e4e4;
+            border-radius: 6px;
+            padding: 8px 18px;
+            font-size: 14px;
+            color: #1d1b20;
+        }
+        QPushButton#txPagerBtn:disabled {
+            color: #bdbdbd;
+            background-color: #fafafa;
+        }
+        QDialog#txModal {
+            background-color: #ffffff;
+        }
+        QLabel#modalTitle {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1d1b20;
+        }
+        QLabel#modalLabel {
+            font-size: 13px;
+            color: #555555;
+        }
+        QLineEdit#modalInput, QComboBox#modalInput, QDateEdit#modalInput {
+            border: 1px solid #d6d6de;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 14px;
+            background: #ffffff;
+            color: #1d1b20;
+        }
+        QComboBox#modalInput QAbstractItemView {
+            background-color: #ffffff;
+            color: #000000;
+            border: 1px solid #d6d6de;
+            selection-background-color: #ece6f0;
+            selection-color: #000000;
+            outline: 0;
+        }
+        QComboBox#modalInput QAbstractItemView::item {
+            min-height: 28px;
+            padding: 4px 8px;
+            color: #000000;
+        }
+        QLabel#modalError {
+            color: #e5484d;
+            font-size: 13px;
+        }
+        QPushButton#modalAddBtn {
+            background-color: #2b35d9;
+            color: #ffffff;
+            border: none;
+            border-radius: 10px;
+            padding: 0 20px;
+            height: 40px;
+            font-size: 15px;
+        }
+        QPushButton#txBtnSecondary {
+            background-color: #f1f1f6;
+            color: #1d1b20;
+            border: none;
+            border-radius: 10px;
+            padding: 0 18px;
+            height: 40px;
+            font-size: 15px;
+        }
+    )");
 }

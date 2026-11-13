@@ -1,80 +1,76 @@
+#pragma once
 
-#ifndef TRANSACTIONS_H
-#define TRANSACTIONS_H
-
-#include <QWidget>
+#include "../components/QtIncludes.h"
 #include <QVector>
-#include <QString>
 #include <QDate>
 
-class QLineEdit;
-class QPushButton;
-class QTableWidget;
-class QLabel;
-class QHBoxLayout;
-
-// Represents one transaction
-struct Transaction
-{
-    int id;
+// A single transaction (negative amount = purchase, positive = income)
+struct Transaction {
+    qint64 id;
     QString name;
     QString category;
     QDate date;
     double amount;
 };
 
-// Transactions page
-class Transactions : public QWidget
-{
+// Popup used to add a new transaction
+class AddTransactionModal : public QDialog {
+    Q_OBJECT
+
+public:
+    explicit AddTransactionModal(QWidget *parent = nullptr);
+    Transaction getNewTransaction() const;
+
+private slots:
+    void handleSubmit();
+
+private:
+    QLineEdit *nameInput;
+    QComboBox *typeSelect;
+    QLineEdit *amountInput;
+    QComboBox *categorySelect;
+    QDateEdit *dateInput;
+    QLabel *errorLabel;
+    Transaction createdTx;
+};
+
+// The Transactions page
+class Transactions : public QWidget {
     Q_OBJECT
 
 public:
     explicit Transactions(QWidget *parent = nullptr);
 
 private slots:
-    // Search and filtering
-    void updateSearch(const QString &text);
-    void updateFilter(const QString &category);
-
-    // Pagination
-    void previousPage();
-    void nextPage();
-
-    // Transaction management
-    void openAddTransaction();
-    void changeCategory(int transactionId, const QString &category);
+    void onSearchChanged(const QString &text);
+    void onFilterClicked(const QString &category);
+    void onOpenAddModal();
+    void onPrevPage();
+    void onNextPage();
 
 private:
-    // Local transaction data
-    QVector<Transaction> transactions;
+    void seedInitialTransactions();
+    void setupUi();
+    void applyStyles();
+    void refreshUI();
 
-    // Filter and pagination state
+    QVector<Transaction> getFilteredTransactions() const;
+    QString getCategoryColor(const QString &category) const;
+    QString formatAmount(double amount) const;
+
+    // Data and view state
+    QVector<Transaction> transactions;
     QString currentFilter = "All";
     QString currentSearch;
     int currentPage = 1;
-    static constexpr int PAGE_SIZE = 4;
+    static constexpr int PAGE_SIZE = 10;  // keep whatever value your header already uses
 
-    // Page widgets
-    QLineEdit *searchInput;
-    QTableWidget *transactionTable;
-    QLabel *paginationLabel;
-    QPushButton *backButton;
-    QPushButton *nextButton;
-
-    // Category filter buttons
+    // Widgets
+    QLineEdit *searchInput = nullptr;
+    QHBoxLayout *filterLayout = nullptr;
     QVector<QPushButton *> filterButtons;
-
-    // Page setup
-    void setupUI();
-    void loadSampleTransactions();
-
-    // Update visible transactions
-    void refreshTransactions();
-    void updateFilterButtons();
-
-    // Formatting helpers
-    QString formatAmount(double amount) const;
-    QString formatDate(const QDate &date) const;
+    QVBoxLayout *rowsContainerLayout = nullptr;
+    QLabel *footerInfoLabel = nullptr;
+    QPushButton *backBtn = nullptr;
+    QPushButton *nextBtn = nullptr;
 };
-
-#endif // TRANSACTIONS_H
