@@ -39,7 +39,7 @@ Backend: configure CMake with `BUDGY_BUILD_MANAGEMENT=ON`, Crow and standalone A
 - Qt `SprintSmoke.pro`: exercises the actual Add Category, Edit Budget, Create Goal and Edit Goal dialogs, transactions, login/logout and account isolation.
 - Qt `ApiClientTest.pro`: local fixtures check credential destination restrictions and invalid/network/server responses without cloud writes.
 
-Student Hub, Friends & Debts and Budget Wrapped are still empty in the downloaded Qt sources. No implementation of those missing features is claimed. This integration does not certify production security or implement arbitrary remote code execution.
+Student Hub, Friends & Debts and Budget Wrapped were still empty in the November 10 downloaded Qt sources. On November 16, remote main `7af8a28` has new Student Hub and Friends & Debts implementations; those newer pages are not yet included in this integration branch. See [meeting notes](../../MEETING_UPDATE.md) for the persistence and merge decisions. No implementation of those missing features is claimed. This integration does not certify production security or implement arbitrary remote code execution.
 
 ## Current deployment
 
@@ -54,3 +54,13 @@ Evidence in `sprint-evidence/team-*`: seven backend suites pass; 149 real HTTP
 assertions cover all 29 contract operations; client safety checks pass; the actual
 team Qt dialogs pass against both a disposable local service and public HTTPS.
 The public test uses newly generated synthetic accounts and fictional data only.
+
+## November 16 local recheck
+
+Rebuilt the C++ and Qt targets and reran all seven backend suites, the 149-assertion
+HTTP/29-operation contract check, client fixtures and actual Qt widget tests. All
+passed locally. `scripts/check-local-integration.py` now provisions a disposable
+local backend and cleans it up after the Qt test; it does not write to the cloud.
+The old demo entry document now points to the integrated team app. No deployment
+or merge into main was performed. New remote UI work is recorded in the meeting
+notes rather than silently overwritten.

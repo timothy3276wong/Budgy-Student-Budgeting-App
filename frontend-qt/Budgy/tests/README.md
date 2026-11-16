@@ -12,3 +12,9 @@ Only relative `api/...` paths on the configured backend are accepted.
 
 `../SprintSmoke.pro` exercises the actual Qt pages against a running backend and
 creates test accounts/records. Use a disposable local database for routine testing.
+
+From the repository root, after building the backend and Qt test, run
+`python3 scripts/check-local-integration.py` to start a disposable local service,
+run the widget test and clean up. The default paths are `build/backend` and
+`build/qt-tests/BudgySprintSmoke`; override with `--backend-build` and `--qt-test`.
+This test runner was verified on Linux. It does not use the cloud endpoint.
