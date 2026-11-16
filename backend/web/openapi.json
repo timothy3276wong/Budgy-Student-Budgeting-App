@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Budgy C++ Backend",
-    "version": "0.3.0",
-    "description": "Sprint integration contract. UTF-8 JSON; money in integer cents. Ownership comes only from bearer session, never a request user_id. Writes require X-Budgy-Request: 1 and exact Content-Type: application/json when a body is provided. Login/register share 30 attempts/minute for the demo service. Maximum mutation body 8192 bytes. Unknown body fields rejected. Core API is live; savings goals are not yet exposed. Team integration adds persistent profiles, token verification, category PATCH, atomic category/budget setup and owner-scoped Goals using Megan\u2019s rules. Bearer tokens are opaque sessions, not JWTs. No in-memory account/transaction store is used."
+    "version": "0.4.0",
+    "description": "Authenticated C++ team backend. UTF-8 JSON; money in integer cents. Ownership comes only from bearer sessions, never client user IDs. Writes require X-Budgy-Request: 1 and Content-Type: application/json. Mutation limit 8192 bytes; student-hub plan limit 65536 bytes. Student plans use revision checks: reload after 409 before saving. Debt friends are labels, not access grants or transfers to another registered user. Login/register share 30 attempts/minute."
   },
   "servers": [
     {
@@ -1815,6 +1815,362 @@
           }
         }
       }
+    },
+    "/api/student-hub": {
+      "get": {
+        "operationId": "getStudentHub",
+        "summary": "getStudentHub",
+        "description": "Authenticated, account-scoped operation.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Include this ID when reporting a failure."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. 400 invalid input; 401 sign-in required; 403 forbidden; 404 missing/inaccessible; 409 duplicate; 413 oversized; 429 auth rate limit; 500/503 service error. See error field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveStudentHub",
+        "summary": "saveStudentHub",
+        "description": "Replace your plan atomically with the revision from GET. Revision starts at zero; successful saves increment it. Stale writes return 409 without overwriting.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Include this ID when reporting a failure."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. 400 invalid input; 401 sign-in required; 403 forbidden; 404 missing/inaccessible; 409 duplicate; 413 oversized; 429 auth rate limit; 500/503 service error. See error field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentPlan"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Budgy-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/api/debts": {
+      "get": {
+        "operationId": "listDebts",
+        "summary": "listDebts",
+        "description": "Authenticated, account-scoped operation.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Include this ID when reporting a failure."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Debt"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. 400 invalid input; 401 sign-in required; 403 forbidden; 404 missing/inaccessible; 409 duplicate; 413 oversized; 429 auth rate limit; 500/503 service error. See error field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createDebt",
+        "summary": "createDebt",
+        "description": "Authenticated, account-scoped operation.",
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Include this ID when reporting a failure."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Debt"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. 400 invalid input; 401 sign-in required; 403 forbidden; 404 missing/inaccessible; 409 duplicate; 413 oversized; 429 auth rate limit; 500/503 service error. See error field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DebtInput"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Budgy-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/api/debts/{id}": {
+      "get": {
+        "operationId": "getDebt",
+        "summary": "getDebt",
+        "description": "Authenticated, account-scoped operation.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Include this ID when reporting a failure."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Debt"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. 400 invalid input; 401 sign-in required; 403 forbidden; 404 missing/inaccessible; 409 duplicate; 413 oversized; 429 auth rate limit; 500/503 service error. See error field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteDebt",
+        "summary": "deleteDebt",
+        "description": "Authenticated, account-scoped operation.",
+        "responses": {
+          "204": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Include this ID when reporting a failure."
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. 400 invalid input; 401 sign-in required; 403 forbidden; 404 missing/inaccessible; 409 duplicate; 413 oversized; 429 auth rate limit; 500/503 service error. See error field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-Budgy-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2521,6 +2877,230 @@
           "progress": {
             "type": "number",
             "minimum": 0
+          }
+        }
+      },
+      "StudentCourse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "credits_milli",
+          "tuition_cents"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 200
+          },
+          "credits_milli": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "tuition_cents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999999
+          }
+        }
+      },
+      "StudentEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "amount_cents"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 200
+          },
+          "amount_cents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999999
+          }
+        }
+      },
+      "StudentSemester": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "courses",
+          "fees",
+          "funding",
+          "flat_tuition_cents",
+          "university_balance_cents"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "courses": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "$ref": "#/components/schemas/StudentCourse"
+            }
+          },
+          "fees": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "$ref": "#/components/schemas/StudentEntry"
+            }
+          },
+          "funding": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "$ref": "#/components/schemas/StudentEntry"
+            }
+          },
+          "flat_tuition_cents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999999
+          },
+          "university_balance_cents": {
+            "type": "integer",
+            "minimum": -999999999999,
+            "maximum": 999999999999
+          }
+        }
+      },
+      "StudentYear": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "start_year",
+          "semesters"
+        ],
+        "properties": {
+          "start_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "semesters": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/StudentSemester"
+            }
+          }
+        }
+      },
+      "StudentPlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "years"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "years": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/StudentYear"
+            }
+          }
+        }
+      },
+      "DebtInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "friend",
+          "note",
+          "date",
+          "amount_cents"
+        ],
+        "properties": {
+          "friend": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "note": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1000
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "minimum": -999999999999,
+            "maximum": 999999999999,
+            "not": {
+              "enum": [
+                0
+              ]
+            }
+          }
+        }
+      },
+      "Debt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "friend",
+          "note",
+          "date",
+          "amount_cents"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "friend": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "note": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1000
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "minimum": -999999999999,
+            "maximum": 999999999999,
+            "not": {
+              "enum": [
+                0
+              ]
+            }
           }
         }
       }

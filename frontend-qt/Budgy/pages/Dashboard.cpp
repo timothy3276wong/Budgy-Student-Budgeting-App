@@ -129,10 +129,11 @@ Dashboard::Dashboard(QWidget *parent): QWidget(parent),currentData(){
     }
 
     connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this] {
-        setDashboardData({});backendStatus->setText("Signed out");
+        studentFinances.clear();serverDebts.clear();studentTuition=0;setDashboardData({});backendStatus->setText("Signed out");
         if(ApiClient::instance()->authenticated()) reloadFromServer();
     });
     connect(ApiClient::instance(),&ApiClient::dataChanged,this,&Dashboard::reloadFromServer);
+    connect(ApiClient::instance(),&ApiClient::debtsChanged,this,&Dashboard::reloadDebtSummary);
     refreshUI();
 }
 
@@ -150,6 +151,7 @@ void Dashboard::showEvent(QShowEvent *event) {
 }
 void Dashboard::reloadFromServer() {
     if(!ApiClient::instance()->authenticated()) return;
+    reloadDebtSummary();
     backendStatus->setText("Loading monthly summary...");
     ApiClient::instance()->getFinance(QDate::currentDate().toString("yyyy-MM"),this,
         [this](const QJsonValue& value,const QString& error) {
@@ -175,6 +177,8 @@ void Dashboard::reloadFromServer() {
 void Dashboard::setDashboardData(const DashboardData &data)
 {
     currentData = data;
+    currentData.debts=serverDebts;
+    currentData.finances=studentFinances;currentData.metrics.tuitionCosts=studentTuition;
     refreshUI();
 }
 
@@ -653,4 +657,23 @@ void Dashboard::refreshUI()
         + currentData.transactions.size() * 40
         + 4
     );
+}
+
+void Dashboard::setStudentFinances(double credits,double tuition,double funding,double gap){
+    (void)credits;
+    studentTuition=tuition;
+    studentFinances={{"Tuition & fees",tuition},{"Funding",funding},{"Remaining gap",gap}};
+    currentData.debts=serverDebts;
+    currentData.finances=studentFinances;currentData.metrics.tuitionCosts=studentTuition;refreshUI();
+}
+
+void Dashboard::reloadDebtSummary(){
+    if(!ApiClient::instance()->authenticated())return;
+    ApiClient::instance()->listDebts(5,0,this,[this](const QJsonValue& value,const QString& error){
+        serverDebts.clear();
+        if(error.isEmpty())for(const auto& value:value.toArray()){
+            const auto row=value.toObject();serverDebts.push_back({row["friend"].toString(),row["note"].toString(),row["amount_cents"].toInteger()/100.0});
+        }
+        currentData.debts=serverDebts;refreshUI();
+    });
 }

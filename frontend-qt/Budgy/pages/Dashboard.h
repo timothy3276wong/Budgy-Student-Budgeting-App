@@ -59,6 +59,7 @@ public:
     };
 
     void setDashboardData(const DashboardData &data);
+    void setStudentFinances(double credits,double tuition,double funding,double gap);
 
 signals:
     void pageRequested(const QString &pageId);
@@ -80,10 +81,14 @@ private:
 
     static QString money(double value, bool showSign = false);
     void reloadFromServer();
+    void reloadDebtSummary();
+    QVector<DebtEntry> serverDebts;
     void showEvent(QShowEvent *event) override;
     QLabel *backendStatus = nullptr;
 
     DashboardData currentData;
+    QVector<FinanceEntry> studentFinances;
+    double studentTuition = 0;
 
     QLabel *balanceValue = nullptr;
     QLabel *incomeValue = nullptr;

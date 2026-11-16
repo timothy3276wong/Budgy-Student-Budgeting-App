@@ -1,10 +1,10 @@
-# Budgy Middleware
+# Connect your Qt page
 
-## Setup — Windows
+**Use `integration/team-server-breun`. Open `frontend-qt/Budgy/Budgy.pro` in Qt Creator
+with a Qt 6 Desktop kit. Build, register your own account and sign in.**
+The server URL is included. No server installation, database setup or SSH is needed.
 
-1. Get [branch `integration/team-server-breun`](https://code.smithengineering.queensu.ca/elec376/Elec376_F26_group4/-/tree/integration/team-server-breun).
-2. Copy `ApiClient.h` and `ApiClient.cpp` from `frontend-qt/Budgy/network/` into your project's `network/` folder.
-3. Add to your `.pro`, then build in Qt Creator with a **Qt 6 Desktop** kit:
+Keeping a separate Qt project? Copy `network/ApiClient.h` and `.cpp`, then add:
 
 ```qmake
 QT += network
@@ -14,55 +14,39 @@ SOURCES += network/ApiClient.cpp
 HEADERS += network/ApiClient.h
 ```
 
-Already included if you use this branch's `Budgy.pro`.
-
-## Login and save
-
-Register at [Budgy](https://ttinker.net/budgy-debug/) with a password of at least 12 characters. The client already connects to this server.
-
-Add these helpers to your Qt app. Pass your page's `QLabel* status`. Call `signIn()` from the login button; call `saveExpense()` **after login succeeds**.
+Call through `ApiClient::instance()`. Pass your page as `context` so replies stop
+when the page is destroyed. The client handles the session and server connection.
 
 ```cpp
-#include "network/ApiClient.h"
-#include <QLabel>
-
-void signIn(const QString& username, const QString& password, QLabel* status) {
-    status->setTextFormat(Qt::PlainText);
-    ApiClient::instance()->login(username, password, status,
-        [status](const QJsonValue&, const QString& error) {
-            status->setText(error.isEmpty() ? "Signed in" : error);
-        });
-}
-
-void saveExpense(QLabel* status) {
-    status->setTextFormat(Qt::PlainText);
-    TransactionDraft expense{
-        "Groceries", QDate::currentDate(), qint64(-2450), std::nullopt
-    }; // $24.50 expense, without a category.
-    ApiClient::instance()->createTransaction(expense, status,
-        [status](const QJsonValue&, const QString& error) {
-            status->setText(error.isEmpty() ? "Saved on server" : error);
-        });
-}
+ApiClient::instance()->createDebt(
+    {"Alex", "Lunch", QDate::currentDate(), 2450}, this,
+    [this](const QJsonValue& saved, const QString& error) {
+        statusLabel->setTextFormat(Qt::PlainText);
+        statusLabel->setText(error.isEmpty() ? "Saved" : error);
+    });
 ```
 
-Amounts are integer cents: `-2450` = $24.50 spent. `std::nullopt` means no category. Results arrive in callbacks; a nonempty `error` means failure.
+Call after login. `2450` means $24.50 owed to you; negative means you owe them.
 
-## Read data
-
-Call through `ApiClient::instance()`; use your page as `context`:
-
-| Method | Returns |
+| Your page | Client methods |
 |---|---|
-| `listTransactions(50, 0, context, callback)` | Transactions, limit 50 / offset 0 |
-| `getFinance("2026-11", context, callback)` | Monthly totals and budget |
-| `listCategories(context, callback)` | Category names and IDs |
-| `listGoals(context, callback)` | Goals and their server-calculated progress |
-| `logout()` | Signs out locally and requests server logout |
+| Login / registration | `login`, `registerAccount`, `logout` |
+| Transactions | `listTransactions`, `createTransaction`, `changeTransactionCategory` |
+| Dashboard / budgets | `getFinance`, `listCategories`, `createCategory`, `setBudgets` |
+| Goals | `listGoals`, `createGoal`, `updateGoal` |
+| Student Hub | `getStudentHub`, `saveStudentHub` |
+| Friends & Debts | `listDebts`, `createDebt`, `deleteDebt` |
 
-Callback: `(const QJsonValue& result, const QString& error)`.
-Clear old account data on `sessionChanged`; refresh views on `dataChanged`.
+Student Hub: keep the `revision` from GET and send it with your next save. A
+conflict means another device changed the plan: reload rather than overwrite.
+Its Save button commits the whole plan. Debts save on Add/Delete. The existing
+local `friend_debts.json` is not automatically uploaded: it has no account owner.
 
-[All API operations](https://ttinker.net/budgy-debug/api-docs). For errors, send Breun the error text and request ID, never passwords. If saving times out, check the list before retrying. For HTTP 429, wait a minute.
+Clear your page on `sessionChanged`. Never send a user ID to choose whose data to
+read. If saving times out, reload before retrying. For HTTP 429, wait a minute.
+Send Breun the error/request ID, never passwords or tokens.
 
-Category setup, complete budget updates and goal creation/editing have named client methods in `ApiClient.h`. See [team integration](backend/docs/team-integration.md) for which teammate modules are connected.
+Need an operation missing from the table? Send the desired inputs and result to
+Breun; add a validated server operation and named client method together.
+[Exact method signatures](frontend-qt/Budgy/network/ApiClient.h) ·
+[API fields](backend/web/openapi.json)

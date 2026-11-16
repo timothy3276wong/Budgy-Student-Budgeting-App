@@ -1,6 +1,7 @@
 #include "AuthStore.hpp"
 #include "FinanceStore.hpp"
 #include "GoalStore.hpp"
+#include "TeamPageStore.hpp"
 #include "auth/UserStore.hpp"
 #include "budgy/CategoryRepository.h"
 #include "budgy/Database.h"
@@ -97,7 +98,7 @@ struct Guard {
     if (publicRoute)
       return;
     if (req.method != crow::HTTPMethod::GET) {
-      if (req.body.size() > 8192) {
+      if (req.body.size() > (req.url == "/api/student-hub" ? 65536u : 8192u)) {
         res = error(413, "Request too large");
         res.end();
         return;
@@ -350,6 +351,7 @@ int main(int argc, char **argv) {
     auth::Store(database).initialize(argv[2]);
     budgy::finance::Store(database).initialize();
     budgy::goals::Store(database).initialize();
+    budgy::pages::Store(database).initialize();
     app.get_middleware<Guard>().database = database;
     auto serve = [&](const char *file, const char *type) {
       std::ifstream stream(web / file, std::ios::binary);
@@ -738,6 +740,36 @@ int main(int argc, char **argv) {
         return crow::response(crow::json::wvalue(std::move(rows)));
       });
     });
+
+    CROW_ROUTE(app,"/api/student-hub").methods(crow::HTTPMethod::GET,crow::HTTPMethod::PUT)([&](const crow::request& req){
+      return authResponse([&]{
+        budgy::pages::Store store(database);const auto& owner=app.get_context<Guard>(req).user;
+        if(req.method==crow::HTTPMethod::GET)return crow::response(store.plan(owner));
+        auto body=object(req,{"revision","years"});
+        if(!body.has("years"))throw auth::Error(400,"Missing years");
+        return crow::response(store.savePlan(owner,integerField(body,"revision",0,9007199254740990LL),body["years"]));
+      });
+    });
+    CROW_ROUTE(app,"/api/debts").methods(crow::HTTPMethod::GET,crow::HTTPMethod::POST)([&](const crow::request& req){
+      return authResponse([&]{
+        budgy::pages::Store store(database);const auto& owner=app.get_context<Guard>(req).user;
+        if(req.method==crow::HTTPMethod::POST){
+          auto body=object(req,{"friend","note","date","amount_cents"});
+          crow::response response(budgy::pages::json(store.createDebt(owner,body)));response.code=201;return response;
+        }
+        crow::json::wvalue::list rows;
+        for(const auto& row:store.debts(owner,pageNumber(req.url_params.get("limit"),100),pageNumber(req.url_params.get("offset"),0)))rows.push_back(budgy::pages::json(row));
+        return crow::response(crow::json::wvalue(std::move(rows)));
+      });
+    });
+    CROW_ROUTE(app,"/api/debts/<int>").methods(crow::HTTPMethod::GET,crow::HTTPMethod::DELETE)([&](const crow::request& req,std::int64_t id){
+      return authResponse([&]{
+        budgy::pages::Store store(database);const auto& owner=app.get_context<Guard>(req).user;
+        if(req.method==crow::HTTPMethod::DELETE)return store.removeDebt(owner,id)?crow::response(204):error(404,"Not found");
+        const auto row=store.debt(owner,id);return row?crow::response(budgy::pages::json(*row)):error(404,"Not found");
+      });
+    });
+
     // Explicit loopback binding; publish only through an HTTPS reverse proxy.
     app.bindaddr("127.0.0.1")
         .port(static_cast<uint16_t>(port))

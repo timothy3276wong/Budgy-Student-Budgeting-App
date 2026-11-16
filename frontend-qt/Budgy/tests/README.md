@@ -18,3 +18,8 @@ From the repository root, after building the backend and Qt test, run
 run the widget test and clean up. The default paths are `build/backend` and
 `build/qt-tests/BudgySprintSmoke`; override with `--backend-build` and `--qt-test`.
 This test runner was verified on Linux. It does not use the cloud endpoint.
+
+The widget suite now also exercises Student Hub's year/semester/course form and
+Save/Reload, stale-revision rejection, validation recovery, and the Friends & Debts
+Add form. Logout/login and switching accounts verify that neither page retains
+another account's records. No ownerless local debt JSON is read.

@@ -20,6 +20,8 @@
 #include "../network/ApiClient.h"
 #include "../pages/Login.h"
 #include "../pages/Transactions.h"
+#include "../pages/StudentHub.h"
+#include "../pages/FriendsDebt.h"
 
 class QtSprintSmoke:public QObject {
     Q_OBJECT
@@ -175,6 +177,73 @@ private slots:
         api->logout();
         qInfo("PASS: team Qt pages, real budgets and goal dialogs, persistence, ownership and admin denial.");
     }
+    void newTeamPages(){
+        auto* api=ApiClient::instance();const auto suffix=QUuid::createUuid().toString(QUuid::Id128).left(12);
+        const auto alice="pages_alice_"+suffix,bob="pages_bob_"+suffix,password="Synthetic-only-"+suffix;
+        bool done=false;QString failure;QJsonValue result;
+        auto finished=[&](const QJsonValue& v,const QString& e){result=v;failure=e;done=true;};
+        for(const auto& user:{alice,bob}){done=false;api->registerAccount(user,password,"",this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY2(failure.isEmpty(),qPrintable(failure));}
+        Budgy window;window.show();
+        auto* login=window.findChild<Login*>();QVERIFY(login);
+        login->findChild<QLineEdit*>("loginUsername")->setText(alice);login->findChild<QLineEdit*>("loginPassword")->setText(password);
+        QMetaObject::invokeMethod(login,"handleLogin");QTRY_COMPARE_WITH_TIMEOUT(api->username(),alice,20000);
+        auto* layout=window.findChild<Layout*>();QVERIFY(layout);layout->showPage("student-hub");
+        auto* student=window.findChild<StudentHub*>();QVERIFY(student);
+        auto* status=student->findChild<QLabel*>("studentBackendStatus");
+        auto* save=student->findChild<QPushButton*>("studentSaveButton");QVERIFY(status);QVERIFY(save);
+        QTRY_COMPARE_WITH_TIMEOUT(status->text(),QString("Saved on server"),20000);
+        // Use the real teammate academic-year input dialog.
+        QTimer yearTimer;yearTimer.setInterval(20);bool yearFilled=false;
+        connect(&yearTimer,&QTimer::timeout,this,[&]{if(auto* dialog=qobject_cast<QInputDialog*>(QApplication::activeModalWidget())){yearFilled=true;dialog->setIntValue(2026);dialog->accept();}});
+        auto* year=student->findChild<QComboBox*>("studentYearSelector");QVERIFY(year);
+        yearTimer.start();year->setCurrentIndex(year->count()-1);yearTimer.stop();QVERIFY(yearFilled);
+        QTRY_VERIFY_WITH_TIMEOUT(student->findChild<QComboBox*>("studentSemesterSelector")!=nullptr,10000);
+        QTimer termTimer;termTimer.setInterval(20);bool termFilled=false;
+        connect(&termTimer,&QTimer::timeout,this,[&]{if(auto* dialog=qobject_cast<QInputDialog*>(QApplication::activeModalWidget())){termFilled=true;dialog->setTextValue("Fall");dialog->accept();}});
+        auto* term=student->findChild<QComboBox*>("studentSemesterSelector");QVERIFY(term);
+        termTimer.start();term->setCurrentIndex(term->count()-1);termTimer.stop();QVERIFY(termFilled);
+        QPushButton* addCourse=nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT(([&]{for(auto* b:student->findChildren<QPushButton*>())if(b->isVisible()&&b->text()=="+ Add a course row"){addCourse=b;return true;}return false;})(),10000);
+        addCourse->click();
+        QTableWidget* courses=nullptr;for(auto* t:student->findChildren<QTableWidget*>())if(t->property("studentSection")=="courses")courses=t;
+        QVERIFY(courses);QCOMPARE(courses->rowCount(),1);
+        courses->item(0,0)->setText("ELEC376");courses->item(0,1)->setText("Software");courses->item(0,2)->setText("3.5");courses->item(0,3)->setText("2500.00");
+        save->setFocus();save->click();QTRY_COMPARE_WITH_TIMEOUT(status->text(),QString("Saved on server"),20000);
+        done=false;api->getStudentHub(this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        auto plan=result.toObject();QCOMPARE(plan["revision"].toInteger(),qint64(1));
+        QCOMPARE(plan["years"].toArray()[0].toObject()["semesters"].toArray()[0].toObject()["courses"].toArray()[0].toObject()["tuition_cents"].toInteger(),qint64(250000));
+        // Invalid input stays editable rather than discarding the local plan.
+        courses->item(0,3)->setText("invalid");save->click();
+        QTRY_VERIFY_WITH_TIMEOUT(status->text().contains("Invalid"),20000);QVERIFY(save->isEnabled());
+        courses->item(0,3)->setText("2500.00");
+        // Another device saves: the stale UI must show a conflict, not overwrite it.
+        done=false;api->saveStudentHub(plan["years"].toArray(),1,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        save->click();QTRY_VERIFY_WITH_TIMEOUT(status->text().contains("another device"),20000);QVERIFY(!save->isEnabled());
+        auto* reload=student->findChild<QPushButton*>("studentReloadButton");QVERIFY(reload);reload->click();QTRY_COMPARE_WITH_TIMEOUT(status->text(),QString("Saved on server"),20000);
+        layout->showPage("friends-debt");auto* debts=window.findChild<FriendsDebt*>();QVERIFY(debts);
+        auto* debtStatus=debts->findChild<QLabel*>("debtBackendStatus");QVERIFY(debtStatus);
+        QTRY_COMPARE_WITH_TIMEOUT(debtStatus->text(),QString("Saved on server"),20000);
+        QTimer debtTimer;debtTimer.setInterval(20);bool debtFilled=false;
+        connect(&debtTimer,&QTimer::timeout,this,[&]{auto* dialog=qobject_cast<AddDebtModal*>(QApplication::activeModalWidget());if(!dialog||debtFilled)return;
+            QLineEdit* name=nullptr;QLineEdit* amount=nullptr;
+            for(auto* input:dialog->findChildren<QLineEdit*>()){if(input->property("debtInput")=="friend")name=input;if(input->property("debtInput")=="amount")amount=input;}
+            if(!name||!amount)return;
+            debtFilled=true;name->setText("Meeting friend");amount->setText("24.50");QMetaObject::invokeMethod(dialog,"handleSubmit");});
+        auto* addDebt=debts->findChild<QPushButton*>("dbAddBtn");QVERIFY(addDebt);debtTimer.start();addDebt->click();debtTimer.stop();QVERIFY(debtFilled);
+        QTRY_COMPARE_WITH_TIMEOUT(debtStatus->text(),QString("Saved on server"),20000);
+        done=false;api->listDebts(100,0,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());QCOMPARE(result.toArray().size(),1);
+        const auto debtId=result.toArray()[0].toObject()["id"].toInteger();QCOMPARE(result.toArray()[0].toObject()["amount_cents"].toInteger(),qint64(2450));
+        api->logout();QTRY_COMPARE_WITH_TIMEOUT(student->findChild<QComboBox*>("studentYearSelector")->count(),2,10000);QVERIFY(debts->findChildren<QPushButton*>("dbDelBtn").isEmpty());
+        done=false;api->login(bob,password,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(status->text(),QString("Saved on server"),20000);QCOMPARE(student->findChild<QComboBox*>("studentYearSelector")->count(),2);
+        QTRY_COMPARE_WITH_TIMEOUT(debtStatus->text(),QString("Saved on server"),20000);QVERIFY(debts->findChildren<QPushButton*>("dbDelBtn").isEmpty());
+        api->logout();done=false;api->login(alice,password,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(status->text(),QString("Saved on server"),20000);QCOMPARE(student->findChild<QComboBox*>("studentYearSelector")->count(),3);
+        QTRY_COMPARE_WITH_TIMEOUT(debtStatus->text(),QString("Saved on server"),20000);QCOMPARE(debts->findChildren<QPushButton*>("dbDelBtn").size(),1);
+        done=false;api->deleteDebt(debtId,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());api->logout();
+        qInfo("PASS: real Student Hub and Friends & Debts forms, cents, conflict handling, invalid input recovery, relogin persistence and account switching.");
+    }
+
 };
 QTEST_MAIN(QtSprintSmoke)
 #include "QtSprintSmoke.moc"

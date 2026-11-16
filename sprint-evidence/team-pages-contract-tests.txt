@@ -1,0 +1,6 @@
+2026-11-16 local disposable database verification
+188 HTTP assertions passed; concurrent plan writes returned one 200 and one 409.
+All 35 API operations matched their request/response schemas over real HTTP.
+Public HTTPS: health OK; exact OpenAPI 0.4.0 matches local; 35 operations.
+Unauthenticated GET /api/student-hub and /api/debts: 401, JSON error.
+Existing seven services: active. No cloud test accounts/records created.

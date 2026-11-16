@@ -39,7 +39,7 @@ Backend: configure CMake with `BUDGY_BUILD_MANAGEMENT=ON`, Crow and standalone A
 - Qt `SprintSmoke.pro`: exercises the actual Add Category, Edit Budget, Create Goal and Edit Goal dialogs, transactions, login/logout and account isolation.
 - Qt `ApiClientTest.pro`: local fixtures check credential destination restrictions and invalid/network/server responses without cloud writes.
 
-Student Hub, Friends & Debts and Budget Wrapped were still empty in the November 10 downloaded Qt sources. On November 16, remote main `7af8a28` has new Student Hub and Friends & Debts implementations; those newer pages are not yet included in this integration branch. See [meeting notes](../../MEETING_UPDATE.md) for the persistence and merge decisions. No implementation of those missing features is claimed. This integration does not certify production security or implement arbitrary remote code execution.
+Student Hub, Friends & Debts and Budget Wrapped were still empty in the November 10 downloaded Qt sources. On November 16, remote main `7af8a28` has new Student Hub and Friends & Debts implementations; those newer pages were subsequently adapted in this branch (see the additional page adapters section below). See [meeting notes](../../MEETING_UPDATE.md) for the persistence and merge decisions. Budget Wrapped is still a placeholder. This integration does not certify production security or implement arbitrary remote code execution.
 
 ## Current deployment
 
@@ -62,5 +62,49 @@ HTTP/29-operation contract check, client fixtures and actual Qt widget tests. Al
 passed locally. `scripts/check-local-integration.py` now provisions a disposable
 local backend and cleans it up after the Qt test; it does not write to the cloud.
 The old demo entry document now points to the integrated team app. No deployment
-or merge into main was performed. New remote UI work is recorded in the meeting
-notes rather than silently overwritten.
+or merge into main was performed. The initial recheck recorded the new remote UI work; the additional adapter work below then connected the existing pages.
+
+## November 16: additional page adapters
+
+Imported the existing Student Hub, StudentHub stylesheet and shared Qt includes
+from main `7af8a28` (Student Hub source `84ee9ec`); imported Friends & Debts UI
+from the same main, including its `7af8a28` update. These are adaptations of team
+UI work, not new page implementations. Existing integrated Transactions and
+Dashboard API behavior is retained rather than overwritten with main's local UI.
+
+- `TeamPageStore.hpp` adds owner-scoped `student_plans` and `friend_debts` tables.
+- Student plans: typed nested JSON, bounded counts/text/amounts, integer cents and
+  thousandths of credits, atomic revision checks to reject stale/concurrent writes.
+- Debts: typed create/list/read/delete, server-generated IDs, validated dates and
+  nonzero signed cents; authenticated ownership on every query. No bank transfers
+  or automatic sharing with another account.
+- Named ApiClient methods hide transport/session details. Existing teammate forms
+  call them. Student Hub explicitly saves; failed validation leaves edits editable;
+  conflicts/uncertain writes require reload. Debts commit before displaying success.
+- Session switches clear both pages; late replies and modal actions from the old
+  account are discarded. No ownerless local file is read or uploaded.
+- Dashboard receives Student Hub totals and recent server debt records while
+  retaining its existing transaction-based monthly summary.
+- Nginx's Budgy debug limit is 64KiB to accommodate plans; the C++ service and SDK
+  retain 8KiB for other writes. No other application's request limit changes.
+
+The OpenAPI contract is now 0.4.0 with 35 operations. Local real-HTTP coverage now
+has 188 counted assertions plus the concurrent save race. Widget checks include
+both new teammate forms, conflict handling, invalid-input recovery and account
+switching. Budget Wrapped remains a placeholder. Windows runtime is unverified.
+
+### Deployment and verification
+
+Published `/opt/budgy-management/releases/20261116-team-pages` to the existing
+`budgy-debug.service`. A consistent backup preceded changes; migration of a private
+snapshot as the service user preserved existing table row counts. The live database
+passed quick_check. Only Budgy debug's proxy limit changed (8KiB to 64KiB); nginx -t
+passed before reload. The old service release and proxy backup remain available.
+All seven existing services remained active. Public HTTPS serves the exact local
+0.4.0 contract; unauthenticated access to both new collections returns 401.
+
+Local and native-server CTest: 7/7 passed. Local contract run: 188 HTTP assertions,
+all 35 operations validated, plus the concurrent save race. Client fixtures: 9
+passes including setup/cleanup. Actual Qt widgets: 4 passes including setup/cleanup,
+covering both older forms and the two newly connected teammate pages. No synthetic
+accounts or records were written to the cloud during this release validation.

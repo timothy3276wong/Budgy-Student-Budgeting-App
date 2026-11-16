@@ -62,11 +62,9 @@ Budgy::Budgy(QWidget *parent): QWidget(parent){
         new BudgetGoals()
     );
 
-    appLayout->addPage(
-        "student-hub",
-        "Student Hub",
-        new StudentHub()
-    );
+    auto* studentHub = new StudentHub();
+    appLayout->addPage("student-hub","Student Hub",studentHub);
+    connect(studentHub,&StudentHub::financesChanged,dashboard,&Dashboard::setStudentFinances);
 
     appLayout->addPage(
         "friends-debt",
@@ -116,7 +114,7 @@ Budgy::Budgy(QWidget *parent): QWidget(parent){
     // Main window layout
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(0, 0, 0, 0);
-    auto* scope=new QLabel("Connected: accounts, Transactions, Dashboard, budgets and Goals.",this);
+    auto* scope=new QLabel("Connected: accounts, Transactions, Dashboard, budgets, Goals, Student Hub and Friends & Debts.",this);
     scope->setWordWrap(true);mainLayout->addWidget(scope);
     mainLayout->addWidget(pages);
 

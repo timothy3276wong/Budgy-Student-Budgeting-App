@@ -42,7 +42,8 @@ void ApiClient::requestDetailed(const QByteArray& method,const QString& path,con
         reject("Unsupported HTTP method.");return;
     }
     const auto payload=method=="GET" ? QByteArray() : QJsonDocument(body).toJson(QJsonDocument::Compact);
-    if(payload.size()>8192) {reject("Request exceeds the 8192-byte limit.");return;}
+    const auto maxBody=relative.path()=="api/student-hub" ? 65536 : 8192;
+    if(payload.size()>maxBody) {reject(QString("Request exceeds the %1-byte limit.").arg(maxBody));return;}
     QNetworkRequest req(base_.resolved(relative));
     req.setTransferTimeout(15000);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
@@ -79,6 +80,7 @@ void ApiClient::requestDetailed(const QByteArray& method,const QString& path,con
         }
         const QJsonValue value=status==204 ? QJsonValue() : doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
         if(write && (path.startsWith("api/transactions") || path.startsWith("api/categories") || path=="api/finance" || path.startsWith("api/goals"))) emit dataChanged();
+        if(write && path.startsWith("api/debts"))emit debtsChanged();
         callback(value,{});
     });
 }
@@ -141,3 +143,11 @@ void ApiClient::updateGoal(qint64 id,qint64 target,const QDate& deadline,std::op
     QJsonObject body{{"target_cents",target},{"target_date",deadline.toString(Qt::ISODate)}};if(saved)body["saved_cents"]=*saved;
     request("PUT",QString("api/goals/%1").arg(id),body,context,std::move(callback));
 }
+
+void ApiClient::getStudentHub(QObject* context,Callback callback){request("GET","api/student-hub",{},context,std::move(callback));}
+void ApiClient::saveStudentHub(const QJsonArray& years,qint64 revision,QObject* context,Callback callback){request("PUT","api/student-hub",{{"years",years},{"revision",revision}},context,std::move(callback));}
+void ApiClient::listDebts(int limit,int offset,QObject* context,Callback callback){request("GET",QString("api/debts?limit=%1&offset=%2").arg(limit).arg(offset),{},context,std::move(callback));}
+void ApiClient::createDebt(const DebtDraft& draft,QObject* context,Callback callback){request("POST","api/debts",{{"friend",draft.friendName},{"note",draft.note},{"date",draft.date.toString(Qt::ISODate)},{"amount_cents",draft.amountCents}},context,std::move(callback));}
+void ApiClient::deleteDebt(qint64 id,QObject* context,Callback callback){request("DELETE",QString("api/debts/%1").arg(id),{},context,std::move(callback));}
+
+void ApiClient::saveStudentHubDetailed(const QJsonArray& years,qint64 revision,QObject* context,DetailedCallback callback){requestDetailed("PUT","api/student-hub",{{"years",years},{"revision",revision}},context,std::move(callback));}

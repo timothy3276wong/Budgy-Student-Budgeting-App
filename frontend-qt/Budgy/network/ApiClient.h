@@ -1,6 +1,7 @@
 #pragma once
 #include <QObject>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QJsonValue>
 #include <QNetworkAccessManager>
 #include <QUrl>
@@ -16,6 +17,8 @@ struct TransactionDraft {
     qint64 amountCents;
     std::optional<qint64> categoryId;
 };
+
+struct DebtDraft { QString friendName,note; QDate date; qint64 amountCents; };
 
 struct GoalDraft { int type; qint64 targetCents; QDate targetDate; std::optional<qint64> categoryId; };
 struct CategoryDraft { QString name,month; qint64 limitCents,spentCents; QDate date; };
@@ -64,6 +67,12 @@ public:
     void listGoals(QObject* context,Callback callback);
     void createGoal(const GoalDraft& draft,QObject* context,Callback callback);
     void updateGoal(qint64 id,qint64 targetCents,const QDate& targetDate,std::optional<qint64> savedCents,QObject* context,Callback callback);
+    void getStudentHub(QObject* context,Callback callback);
+    void saveStudentHub(const QJsonArray& years,qint64 revision,QObject* context,Callback callback);
+    void saveStudentHubDetailed(const QJsonArray& years,qint64 revision,QObject* context,DetailedCallback callback);
+    void listDebts(int limit,int offset,QObject* context,Callback callback);
+    void createDebt(const DebtDraft& draft,QObject* context,Callback callback);
+    void deleteDebt(qint64 id,QObject* context,Callback callback);
     QString email() const {return email_;}
     bool authenticated() const {return !token_.isEmpty();}
     QString username() const {return username_;}
@@ -72,6 +81,7 @@ public:
 signals:
     void sessionChanged();
     void dataChanged();
+    void debtsChanged();
 private:
     QNetworkAccessManager network_;
     QUrl base_;

@@ -63,15 +63,15 @@ with tempfile.TemporaryDirectory(prefix='budgy-sprint-') as temporary:
         for path in ['/','/app.js','/style.css','/api/health','/openapi.json']:request(path,user=None)
         contract=request('/openapi.json',user=None)
         assert contract==json.loads((source/'web/openapi.json').read_text())
-        assert sum(len(operations) for operations in contract['paths'].values())==29
+        assert sum(len(operations) for operations in contract['paths'].values())==35
         for path in ['/api/me','/api/transactions','/api/admin/users']:request(path,user=None,expected=401)
         request('/api/me',headers={'Authorization':'Bearer '+'a'*64},expected=401)
         request('/api/auth/login','POST',{'username':'alice','password':'incorrect'},user=None,expected=401)
         assert login('alice')['role']=='admin'
         assert login('bob')['role']=='user'
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-            concurrent=list(pool.map(lambda _:request('/api/auth/login','POST',{'username':'bob','password':password},user=None),range(4)))
-        assert len({x['token'] for x in concurrent})==4
+            concurrent_logins=list(pool.map(lambda _:request('/api/auth/login','POST',{'username':'bob','password':password},user=None),range(4)))
+        assert len({x['token'] for x in concurrent_logins})==4
         assert request('/api/me')['username']=='alice'
         assert request('/api/transactions')[0]['name']=='Existing data'
         assert request('/api/transactions',user='bob')==[]
@@ -186,6 +186,54 @@ with tempfile.TemporaryDirectory(prefix='budgy-sprint-') as temporary:
         for g in [saving,limited,general]:request(f"/api/goals/{g['id']}",'DELETE',expected=204)
         request(saving_path,expected=404)
         request(f"/api/transactions/{spending['id']}",'DELETE',expected=204)
+        # New teammate pages: persistent owner-scoped state and revision conflicts.
+        plan_path='/api/student-hub'
+        assert request(plan_path)=={'revision':0,'years':[]}
+        for path_new in [plan_path,'/api/debts']:request(path_new,user=None,expected=401)
+        years=[{'start_year':2026,'semesters':[{'name':'Fall 2026','flat_tuition_cents':0,'university_balance_cents':-200,'courses':[{'code':'ELEC376','name':'Software','credits_milli':3500,'tuition_cents':250000}],'fees':[{'name':'Books','amount_cents':12000}],'funding':[{'name':'Award','amount_cents':50000}]}]}]
+        plan=request(plan_path,'PUT',{'revision':0,'years':years})
+        assert plan=={'revision':1,'years':years}
+        assert request(plan_path,user='bob')=={'revision':0,'years':[]}
+        request(plan_path,'PUT',{'revision':0,'years':[]},expected=409)
+        assert request(plan_path)==plan
+        for invalid in [{'revision':True,'years':[]},{'revision':1,'years':[dict(years[0],start_year=0)]},{'revision':1,'years':years*2},{'revision':1,'years':years,'username':'bob'},{'revision':1,'years':{}}]:
+            request(plan_path,'PUT',invalid,expected=400)
+        import copy
+        broken=copy.deepcopy(years);broken[0]['semesters'][0]['courses'][0]['tuition_cents']=1.5
+        request(plan_path,'PUT',{'revision':1,'years':broken},expected=400)
+        assert request(plan_path)==plan
+        # A normal plan can exceed 8KB, but the dedicated 64KB boundary still applies.
+        large=copy.deepcopy(years)
+        large[0]['semesters'][0]['courses']=[dict(years[0]['semesters'][0]['courses'][0],name='x'*200) for _ in range(40)]
+        assert len(json.dumps({'revision':1,'years':large}))>8192
+        assert request(plan_path,'PUT',{'revision':1,'years':large})['revision']==2
+        plan=request(plan_path,'PUT',{'revision':2,'years':years})
+        request(plan_path,'PUT',raw=b'x'*65537,expected=413)
+        draft={'friend':'Test friend','note':'Shared lunch','date':'2026-11-16','amount_cents':2450}
+        debt=request('/api/debts','POST',draft,expected=201);debt_path=f"/api/debts/{debt['id']}"
+        assert request(debt_path)==debt
+        assert request('/api/debts')==[debt]
+        assert request('/api/debts',user='bob')==[]
+        request(debt_path,user='bob',expected=404)
+        request(debt_path,'DELETE',user='bob',expected=404)
+        for change in [{'amount_cents':0},{'amount_cents':True},{'amount_cents':1.5},{'date':'2026-02-30'},{'friend':' '},{'username':'bob'},{'note':'x'*1001}]:
+            request('/api/debts','POST',dict(draft,**change),expected=400)
+        request('/api/debts?limit=0',expected=400)
+        assert request('/api/debts?limit=1&offset=1')==[]
+        negative=request('/api/debts','POST',dict(draft,amount_cents=-300),expected=201)
+        assert request('/api/debts?limit=1')[0]['id']==negative['id']
+        # Concurrent plan saves must not silently discard either writer.
+        def write_plan(_):
+            req=urllib.request.Request(root+plan_path,data=json.dumps({'revision':plan['revision'],'years':years}).encode(),method='PUT',headers={'Authorization':'Bearer '+tokens['alice'],'Content-Type':'application/json','X-Budgy-Request':'1'})
+            try:
+                with urllib.request.urlopen(req,timeout=15) as response:return response.status
+            except urllib.error.HTTPError as error:return error.code
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:assert sorted(pool.map(write_plan,range(2)))==[200,409]
+        stop();start()
+        assert request(plan_path)['years']==years
+        assert request(debt_path)==debt
+        request(debt_path,'DELETE',expected=204);request(debt_path,expected=404)
+        request(f"/api/debts/{negative['id']}",'DELETE',expected=204)
         request('/api/auth/password','POST',{'current_password':'wrong','new_password':'new-synthetic-passphrase'},expected=401)
         request('/api/auth/password','POST',{'current_password':password,'new_password':'new-synthetic-passphrase'},expected=204)
         request('/api/me',expected=401)

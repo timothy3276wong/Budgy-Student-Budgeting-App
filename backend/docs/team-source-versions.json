@@ -86,5 +86,21 @@
       "archive_sha256": "3d082d9fe340d46ec9ca20bb0b1b55ceabea953683135874f8507467a8b61afe",
       "archive_commit_verified": true
     }
+  ],
+  "additional_adaptations": [
+    {
+      "date": "2026-11-16",
+      "method": "git fetch origin; extract existing team source then adapt; no merge into main",
+      "source_branch": "main",
+      "source_commit": "7af8a2812485c6ad1b46f909203de0da8d296594",
+      "files": [
+        "frontend-qt/Budgy/pages/StudentHub.h",
+        "frontend-qt/Budgy/pages/StudentHub.cpp",
+        "frontend-qt/Budgy/styles/StudentHub.qss",
+        "frontend-qt/Budgy/pages/FriendsDebt.h",
+        "frontend-qt/Budgy/pages/FriendsDebt.cpp",
+        "frontend-qt/Budgy/components/QtIncludes.h"
+      ]
+    }
   ]
 }
