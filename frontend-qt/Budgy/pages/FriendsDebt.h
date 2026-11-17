@@ -64,9 +64,13 @@ private:
     void setupUi();
     void applyStyles();
     void refreshUI();
-    void loadFromDisk();
-    void saveToDisk() const;
-    QString storagePath() const;
+    void reloadFromServer();
+    void loadPage(int offset,unsigned requestEpoch);
+    void setBusy(bool busy);
+    QLabel* backendStatus = nullptr;
+    QPushButton* reloadButton = nullptr;
+    bool busy = true;
+    unsigned epoch = 0;
     QVector<DebtEntry> getFilteredEntries() const;
     QString formatMoney(double amount) const;
 

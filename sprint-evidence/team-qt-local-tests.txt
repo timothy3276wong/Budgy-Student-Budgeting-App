@@ -1,0 +1,15 @@
+********* Start testing of QtSprintSmoke *********
+Config: Using QtTest library 6.12.0, Qt 6.12.0 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 16.2.1 20260810), arch unknown
+PASS   : QtSprintSmoke::initTestCase()
+QDEBUG : QtSprintSmoke::actualWidgetsAndApi() Dashboard stylesheet loaded successfully
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QINFO  : QtSprintSmoke::actualWidgetsAndApi() PASS: team Qt pages, real budgets and goal dialogs, persistence, ownership and admin denial.
+PASS   : QtSprintSmoke::actualWidgetsAndApi()
+PASS   : QtSprintSmoke::cleanupTestCase()
+Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 3452ms
+********* Finished testing of QtSprintSmoke *********

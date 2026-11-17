@@ -1,3 +1,5 @@
+#include "network/ApiClient.h"
+#include <QLabel>
 
 #include "budgy.h"
 
@@ -60,25 +62,9 @@ Budgy::Budgy(QWidget *parent): QWidget(parent){
         new BudgetGoals()
     );
 
-    // Create Student Hub and keep a pointer to it
-    StudentHub *studentHub = new StudentHub();
-
-    appLayout->addPage(
-        "student-hub",
-        "Student Hub",
-        studentHub
-    );
-
-    // Send Student Hub financial totals to Dashboard
-    connect(
-        studentHub,
-        &StudentHub::financesChanged,
-        dashboard,
-        &Dashboard::setStudentFinances
-    );
-
-    // Initialize Dashboard with Student Hub totals
-    studentHub->publishFinances();
+    auto* studentHub = new StudentHub();
+    appLayout->addPage("student-hub","Student Hub",studentHub);
+    connect(studentHub,&StudentHub::financesChanged,dashboard,&Dashboard::setStudentFinances);
 
     appLayout->addPage(
         "friends-debt",
@@ -108,22 +94,28 @@ Budgy::Budgy(QWidget *parent): QWidget(parent){
         pages->setCurrentWidget(loginPage);
     });
 
-    // Login -> Dashboard
+    // Login -> live transactions (other pages retain team mockups)
     connect(loginPage, &Login::loginSuccessful,
             this, [this]() {
-        appLayout->showPage("dashboard");
+        appLayout->showPage("transactions");
         pages->setCurrentWidget(appLayout);
     });
 
     // Profile Menu -> Log Out -> Login
     connect(appLayout, &Layout::logoutRequested,
             this, [this]() {
+        ApiClient::instance()->logout();
         pages->setCurrentWidget(loginPage);
+    });
+    connect(ApiClient::instance(), &ApiClient::sessionChanged, this, [this] {
+        if(!ApiClient::instance()->authenticated()) pages->setCurrentWidget(loginPage);
     });
 
     // Main window layout
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(0, 0, 0, 0);
+    auto* scope=new QLabel("Connected: accounts, Transactions, Dashboard, budgets, Goals, Student Hub and Friends & Debts.",this);
+    scope->setWordWrap(true);mainLayout->addWidget(scope);
     mainLayout->addWidget(pages);
 
     // Load universal stylesheets
@@ -154,22 +146,6 @@ Budgy::Budgy(QWidget *parent): QWidget(parent){
     }
 
     setStyleSheet(stylesheet);
-
-    // DEVELOPMENT ONLY: Preview without authentication
-    QPushButton *previewButton = new QPushButton(
-        "Preview Dashboard (Development Only)",
-        loginPage
-    );
-
-    previewButton->setObjectName("primaryButton");
-    previewButton->setGeometry(20, 20, 260, 40);
-    previewButton->raise();
-
-    connect(previewButton, &QPushButton::clicked,
-            this, [this]() {
-        appLayout->showPage("dashboard");
-        pages->setCurrentWidget(appLayout);
-    });
 
     // Start on Login
     pages->setCurrentWidget(loginPage);

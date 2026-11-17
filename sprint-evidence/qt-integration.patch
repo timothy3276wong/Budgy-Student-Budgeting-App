@@ -1,0 +1,1196 @@
+diff --git a/frontend-qt/Budgy/Budgy.pro b/frontend-qt/Budgy/Budgy.pro
+index 6593fb3..b7aade0 100644
+--- a/frontend-qt/Budgy/Budgy.pro
++++ b/frontend-qt/Budgy/Budgy.pro
+@@ -2,7 +2,7 @@
+ # Budgy - Qt Frontend
+ # ELEC 376 Group 4
+ 
+-QT += core gui widgets
++QT += core gui widgets network
+ 
+ CONFIG += c++17
+ 
+@@ -74,3 +74,6 @@ DISTFILES += \
+ qnx: target.path = /tmp/$${TARGET}/bin
+ else: unix:!android: target.path = /opt/$${TARGET}/bin
+ !isEmpty(target.path): INSTALLS += target
++
++SOURCES += network/ApiClient.cpp
++HEADERS += network/ApiClient.h
+diff --git a/frontend-qt/Budgy/budgy.cpp b/frontend-qt/Budgy/budgy.cpp
+index f8c6b09..1dbbebc 100644
+--- a/frontend-qt/Budgy/budgy.cpp
++++ b/frontend-qt/Budgy/budgy.cpp
+@@ -1,3 +1,5 @@
++#include "network/ApiClient.h"
++#include <QLabel>
+ 
+ #include "budgy.h"
+ 
+@@ -24,7 +26,7 @@
+ 
+ // Main Budgy application window
+ Budgy::Budgy(QWidget *parent): QWidget(parent){
+-    setWindowTitle("Budgy");
++    setWindowTitle("Budgy · Sprint backend integration");
+     resize(1100, 750);
+ 
+     // Main application page container
+@@ -94,22 +96,28 @@ Budgy::Budgy(QWidget *parent): QWidget(parent){
+         pages->setCurrentWidget(loginPage);
+     });
+ 
+-    // Login -> Dashboard
++    // Login -> live transactions (other pages retain team mockups)
+     connect(loginPage, &Login::loginSuccessful,
+             this, [this]() {
+-        appLayout->showPage("dashboard");
++        appLayout->showPage("transactions");
+         pages->setCurrentWidget(appLayout);
+     });
+ 
+     // Profile Menu -> Log Out -> Login
+     connect(appLayout, &Layout::logoutRequested,
+             this, [this]() {
++        ApiClient::instance()->logout();
+         pages->setCurrentWidget(loginPage);
+     });
++    connect(ApiClient::instance(), &ApiClient::sessionChanged, this, [this] {
++        if(!ApiClient::instance()->authenticated()) pages->setCurrentWidget(loginPage);
++    });
+ 
+     // Main window layout
+     QVBoxLayout *mainLayout = new QVBoxLayout(this);
+     mainLayout->setContentsMargins(0, 0, 0, 0);
++    auto* scope=new QLabel("Live: accounts, Transactions, Dashboard and monthly budgets. Student Hub, Friends & Debts and Wrapped are not implemented.",this);
++    scope->setWordWrap(true);mainLayout->addWidget(scope);
+     mainLayout->addWidget(pages);
+ 
+     // Load universal stylesheets
+@@ -141,22 +149,6 @@ Budgy::Budgy(QWidget *parent): QWidget(parent){
+ 
+     setStyleSheet(stylesheet);
+ 
+-    // DEVELOPMENT ONLY: Preview without authentication
+-    QPushButton *previewButton = new QPushButton(
+-        "Preview Dashboard (Development Only)",
+-        loginPage
+-    );
+-
+-    previewButton->setObjectName("primaryButton");
+-    previewButton->setGeometry(20, 20, 260, 40);
+-    previewButton->raise();
+-
+-    connect(previewButton, &QPushButton::clicked,
+-            this, [this]() {
+-        appLayout->showPage("dashboard");
+-        pages->setCurrentWidget(appLayout);
+-    });
+-
+     // Start on Login
+     pages->setCurrentWidget(loginPage);
+ }
+diff --git a/frontend-qt/Budgy/components/ProfileMenu.cpp b/frontend-qt/Budgy/components/ProfileMenu.cpp
+index ce2b331..6126d1c 100644
+--- a/frontend-qt/Budgy/components/ProfileMenu.cpp
++++ b/frontend-qt/Budgy/components/ProfileMenu.cpp
+@@ -1,3 +1,4 @@
++#include "../network/ApiClient.h"
+ 
+ #include "ProfileMenu.h"
+ 
+@@ -61,6 +62,10 @@ ProfileMenu::ProfileMenu(QWidget *parent) : QWidget(parent){
+     setPalette(lightPalette);
+ 
+     setupUI();
++    connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this] {
++        setAccountInfo(ApiClient::instance()->username(),ApiClient::instance()->role());
++        avatarPixmap=QPixmap();updateAvatar();
++    });
+     loadProfilePicture();
+     updateAvatar();
+ 
+diff --git a/frontend-qt/Budgy/pages/BudgetGoals.cpp b/frontend-qt/Budgy/pages/BudgetGoals.cpp
+index e4818d5..8a85886 100644
+--- a/frontend-qt/Budgy/pages/BudgetGoals.cpp
++++ b/frontend-qt/Budgy/pages/BudgetGoals.cpp
+@@ -1,3 +1,10 @@
++#include "../network/ApiClient.h"
++#include <QJsonArray>
++#include <QJsonObject>
++#include <QInputDialog>
++#include <QMessageBox>
++#include <QShowEvent>
++#include <cmath>
+ #include "BudgetGoals.h"
+ #include "../components/QtIncludes.h"
+ 
+@@ -101,20 +108,56 @@ BudgetGoals::BudgetGoals(QWidget *parent)
+ {
+     setObjectName("budgetGoalsPage");
+ 
+-    loadSampleCategories();
++    month=QDate::currentDate().toString("yyyy-MM");
++    connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this] {
++        categories.clear();monthlyBudget=0;loaded=false;backendMessage="Signed out";rebuild();
++        if(ApiClient::instance()->authenticated()) reloadFromServer();
++    });
++    connect(ApiClient::instance(),&ApiClient::dataChanged,this,&BudgetGoals::reloadFromServer);
+     setupUI();
+ }
+ 
+-// Original React sample data
+-void BudgetGoals::loadSampleCategories()
+-{
+-    categories = {
+-        // id, name, spent, limit, color
+-        {1, "Rent and Housing", 850.0, 850.0, "#6b7cf6"},
+-        {2, "Groceries",        250.0, 300.0, "#ff6fae"},
+-        {3, "Utilities",         30.0, 100.0, "#fdab5c"},
+-        {4, "Entertainment",    140.0, 100.0, "#e46ef5"}
+-    };
++void BudgetGoals::showEvent(QShowEvent *event) {
++    QWidget::showEvent(event);if(ApiClient::instance()->authenticated()) reloadFromServer();
++}
++void BudgetGoals::rebuild() {
++    if(auto* old=layout()) {
++        while(auto* item=old->takeAt(0)) {if(item->widget()) delete item->widget();delete item;}
++        delete old;
++    }
++    setupUI();
++}
++void BudgetGoals::reloadFromServer() {
++    if(!ApiClient::instance()->authenticated()) return;
++    const auto requestedMonth=month;
++    ApiClient::instance()->getFinance(month,this,[this,requestedMonth](const QJsonValue& value,const QString& error) {
++        if(month!=requestedMonth) return;
++        loaded=error.isEmpty();categories.clear();monthlyBudget=0;
++        if(!loaded) {backendMessage=error;rebuild();return;}
++        const auto obj=value.toObject();monthlyBudget=obj["budget_cents"].toInteger()/100.0;
++        backendMessage=obj["budget_configured"].toBool() ? "Live monthly budget" : "No monthly budget set. Use Edit Budget.";
++        for(const auto& entry:obj["categories"].toArray()) {
++            auto row=entry.toObject();categories.push_back({row["id"].toInteger(),row["name"].toString(),row["spent_cents"].toInteger()/100.0,row["limit_cents"].toInteger()/100.0,"#6b7cf6"});
++        }
++        categories.push_back({0,"Uncategorized",obj["uncategorized_cents"].toInteger()/100.0,0,"#999999"});
++        rebuild();
++    });
++}
++void BudgetGoals::addCategory() {
++    bool ok=false;auto name=QInputDialog::getText(this,"Add Category","Category name",QLineEdit::Normal,{},&ok).trimmed();
++    if(!ok) return;
++    ApiClient::instance()->request("POST","api/categories",{{"name",name}},this,[this](const QJsonValue&,const QString& error) {
++        if(!error.isEmpty()) QMessageBox::warning(this,"Category not saved",error);
++    });
++}
++void BudgetGoals::editBudget() {
++    QStringList choices{"Monthly total"};for(const auto& c:categories) if(c.id) choices<<"Category: "+c.name;
++    bool ok=false;auto choice=QInputDialog::getItem(this,"Edit Budget","Budget for "+month,choices,0,false,&ok);if(!ok) return;
++    qint64 id=0;double current=monthlyBudget;
++    for(const auto& c:categories) if(choice=="Category: "+c.name) {id=c.id;current=c.limit;}
++    double amount=QInputDialog::getDouble(this,"Edit Budget","Limit ($)",current,0,1000000000,2,&ok);if(!ok) return;
++    ApiClient::instance()->request("PUT","api/finance",{{"month",month},{"limit_cents",qint64(std::llround(amount*100))},{"category_id",id ? QJsonValue(id) : QJsonValue(QJsonValue::Null)}},this,
++        [this](const QJsonValue&,const QString& error) {if(!error.isEmpty()) QMessageBox::warning(this,"Budget not saved",error);});
+ }
+ 
+ // Matches the calculation in BudgetGoals.jsx
+@@ -185,6 +228,7 @@ void BudgetGoals::setupUI()
+     QVBoxLayout *mainLayout = new QVBoxLayout(this);
+     mainLayout->setContentsMargins(20, 20, 20, 20);
+     mainLayout->setSpacing(20);
++    auto* status=new QLabel(backendMessage,this);status->setObjectName("budgetBackendStatus");status->setWordWrap(true);mainLayout->addWidget(status);
+ 
+     // Limit content width like React's max-width: 760px
+     QWidget *content = new QWidget(this);
+@@ -199,7 +243,7 @@ void BudgetGoals::setupUI()
+     QHBoxLayout *topRow = new QHBoxLayout();
+     topRow->setSpacing(12);
+ 
+-    QDate today = QDate::currentDate();
++    QDate today = QDate::fromString(month+"-01",Qt::ISODate);
+ 
+     QLabel *monthLabel = new QLabel(
+         QLocale(QLocale::English, QLocale::UnitedStates)
+@@ -207,24 +251,27 @@ void BudgetGoals::setupUI()
+         content
+     );
+ 
++    monthLabel->setText(month);
+     monthLabel->setObjectName("bgMonth");
+     topRow->addWidget(monthLabel);
+     topRow->addStretch();
+ 
+     QPushButton *pastMonths = new QPushButton("Past Months", content);
+     pastMonths->setObjectName("bgLightButton");
+-    pastMonths->setEnabled(false);
+-    pastMonths->setToolTip("Coming soon");
++    connect(pastMonths,&QPushButton::clicked,this,[this] {
++        bool ok=false;auto selected=QInputDialog::getText(this,"Select month","YYYY-MM",QLineEdit::Normal,month,&ok);
++        if(ok && QDate::fromString(selected+"-01",Qt::ISODate).isValid()) {month=selected;reloadFromServer();}
++    });
+ 
+     QPushButton *addCategory = new QPushButton("Add Category", content);
+     addCategory->setObjectName("bgButton");
+-    addCategory->setEnabled(false);
+-    addCategory->setToolTip("Coming soon");
++    addCategory->setEnabled(loaded);
++    connect(addCategory,&QPushButton::clicked,this,&BudgetGoals::addCategory);
+ 
+     QPushButton *editBudget = new QPushButton("Edit Budget", content);
+     editBudget->setObjectName("bgButton");
+-    editBudget->setEnabled(false);
+-    editBudget->setToolTip("Coming soon");
++    editBudget->setEnabled(loaded);
++    connect(editBudget,&QPushButton::clicked,this,&BudgetGoals::editBudget);
+ 
+     topRow->addWidget(pastMonths);
+     topRow->addWidget(addCategory);
+@@ -306,7 +353,7 @@ void BudgetGoals::setupUI()
+     );
+ 
+     QLabel *todayLabel = new QLabel(
+-        QString("Today (%1 %2)")
++        QString("Month (%1 %2)")
+             .arg(shortMonth)
+             .arg(today.day()),
+         chartCard
+diff --git a/frontend-qt/Budgy/pages/BudgetGoals.h b/frontend-qt/Budgy/pages/BudgetGoals.h
+index 82f6b9c..0662473 100644
+--- a/frontend-qt/Budgy/pages/BudgetGoals.h
++++ b/frontend-qt/Budgy/pages/BudgetGoals.h
+@@ -8,7 +8,7 @@
+ 
+ struct BudgetCategory
+ {
+-    int id;
++    qint64 id;
+     QString name;
+     double budget;   // amount spent so far
+     double limit;    // monthly limit for this category
+@@ -24,10 +24,18 @@ public:
+ 
+ private:
+     QVector<BudgetCategory> categories;
+-    double monthlyBudget = 2000.0;
++    double monthlyBudget = 0.0;
++    QString month;
++    QString backendMessage;
++    bool loaded = false;
++    void reloadFromServer();
++    void rebuild();
++    void showEvent(QShowEvent *event) override;
++    void addCategory();
++    void editBudget();
+ 
+     void setupUI();
+-    void loadSampleCategories();
++
+     double calculateTotalSpent() const;
+     QString formatCurrency(double amount) const;
+     QWidget *createCategoryRow(const BudgetCategory &category);
+diff --git a/frontend-qt/Budgy/pages/CreateAccount.cpp b/frontend-qt/Budgy/pages/CreateAccount.cpp
+index 07cfa91..9d82184 100644
+--- a/frontend-qt/Budgy/pages/CreateAccount.cpp
++++ b/frontend-qt/Budgy/pages/CreateAccount.cpp
+@@ -1,3 +1,4 @@
++#include "../network/ApiClient.h"
+ 
+ #include "CreateAccount.h"
+ #include "../components/AuthCard.h"
+@@ -41,12 +42,13 @@ CreateAccount::CreateAccount(QWidget *parent)
+     cardLayout->addSpacing(12);
+ 
+     // Email field
+-    QLabel *emailLabel = new QLabel("Email");
++    QLabel *emailLabel = new QLabel("Email (not used in this sprint)");
+     emailLabel->setObjectName("fieldLabel");
+     cardLayout->addWidget(emailLabel);
+ 
+     emailInput = new QLineEdit();
+-    emailInput->setPlaceholderText("Enter your email");
++    emailInput->setPlaceholderText("Email verification is not connected yet");
++    emailInput->setEnabled(false);
+     cardLayout->addWidget(emailInput);
+ 
+     // Username field
+@@ -86,7 +88,7 @@ CreateAccount::CreateAccount(QWidget *parent)
+     cardLayout->addWidget(errorLabel);
+ 
+     // Create Account button
+-    QPushButton *registerButton = new QPushButton("Create Account");
++    registerButton = new QPushButton("Create Account");
+     registerButton->setObjectName("primaryButton");
+     registerButton->setCursor(Qt::PointingHandCursor);
+     cardLayout->addWidget(registerButton);
+@@ -113,8 +115,7 @@ CreateAccount::CreateAccount(QWidget *parent)
+ // Handles account creation validation
+ void CreateAccount::handleCreateAccount()
+ {
+-    if (emailInput->text().trimmed().isEmpty() ||
+-        usernameInput->text().trimmed().isEmpty() ||
++    if (usernameInput->text().trimmed().isEmpty() ||
+         passwordInput->text().isEmpty() ||
+         confirmPasswordInput->text().isEmpty()) {
+ 
+@@ -129,10 +130,13 @@ void CreateAccount::handleCreateAccount()
+         return;
+     }
+ 
+-    // TODO: BACKEND INTEGRATION
+-    // Register the user using the C++ authentication backend.
+-    // On success, navigate to Login.
+-
+-    errorLabel->setText("Account creation is not available yet.");
+-    errorLabel->show();
++    registerButton->setEnabled(false);
++    ApiClient::instance()->request("POST","api/auth/register",
++        {{"username",usernameInput->text().trimmed()},{"password",passwordInput->text()}},this,
++        [this](const QJsonValue&,const QString& error) {
++            registerButton->setEnabled(true);
++            if(!error.isEmpty()) {errorLabel->setText(error);errorLabel->show();return;}
++            passwordInput->clear();confirmPasswordInput->clear();errorLabel->hide();
++            emit loginRequested();
++        });
+ }
+diff --git a/frontend-qt/Budgy/pages/CreateAccount.h b/frontend-qt/Budgy/pages/CreateAccount.h
+index 83111e5..00eb5a7 100644
+--- a/frontend-qt/Budgy/pages/CreateAccount.h
++++ b/frontend-qt/Budgy/pages/CreateAccount.h
+@@ -6,6 +6,7 @@
+ 
+ class QLineEdit;
+ class QLabel;
++class QPushButton;
+ 
+ class CreateAccount : public QWidget
+ {
+@@ -27,6 +28,7 @@ private:
+     QLineEdit *passwordInput;
+     QLineEdit *confirmPasswordInput;
+     QLabel *errorLabel;
++    QPushButton *registerButton;
+ };
+ 
+ #endif // CREATEACCOUNT_H
+diff --git a/frontend-qt/Budgy/pages/Dashboard.cpp b/frontend-qt/Budgy/pages/Dashboard.cpp
+index 099a7c6..6733130 100644
+--- a/frontend-qt/Budgy/pages/Dashboard.cpp
++++ b/frontend-qt/Budgy/pages/Dashboard.cpp
+@@ -1,3 +1,8 @@
++#include "../network/ApiClient.h"
++#include <QJsonArray>
++#include <QJsonObject>
++#include <QDate>
++#include <QShowEvent>
+ 
+ #include "Dashboard.h"
+ 
+@@ -108,7 +113,7 @@ private:
+ 
+ } // namespace
+ 
+-Dashboard::Dashboard(QWidget *parent): QWidget(parent),currentData(sampleData()){
++Dashboard::Dashboard(QWidget *parent): QWidget(parent),currentData(){
+     setObjectName("dashboardPage");
+ 
+     setupUI();
+@@ -123,6 +128,11 @@ Dashboard::Dashboard(QWidget *parent): QWidget(parent),currentData(sampleData())
+                    << styleFile.errorString();
+     }
+ 
++    connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this] {
++        setDashboardData({});backendStatus->setText("Signed out");
++        if(ApiClient::instance()->authenticated()) reloadFromServer();
++    });
++    connect(ApiClient::instance(),&ApiClient::dataChanged,this,&Dashboard::reloadFromServer);
+     refreshUI();
+ }
+ 
+@@ -134,43 +144,32 @@ QString Dashboard::money(double value, bool showSign){
+     return prefix + "$" + magnitude;
+ }
+ 
+-Dashboard::DashboardData Dashboard::sampleData(){
+-    DashboardData data;
+-
+-    data.categories = {
+-        {"Housing/Rent", 32, "#6D83FF"},
+-        {"Groceries", 28, "#68CF92"},
+-        {"Entertainment", 17, "#FFB24C"},
+-        {"Clothing", 15, "#12C9E9"},
+-        {"Student Fees", 8, "#9484FA"}
+-    };
+-
+-    data.finances = {
+-        {"Fall Tuition", 6500},
+-        {"OSAP / Loans", 2500},
+-        {"Scholarships", 1000}
+-    };
+-
+-    data.debts = {
+-        {"Raman owes you", "5 Big Macs", 25},
+-        {"You owe Yash", "Banana Costume", -10}
+-    };
+-
+-    data.transactions = {
+-        {"Metro", "Groceries", "Sep 24, 2026",
+-         -65, "#68CF92"},
+-
+-        {"Kingston Landlords", "Housing", "Sep 23, 2026",
+-         -700, "#6D83FF"},
+-
+-        {"Stages", "Entertainment", "Sep 15, 2026",
+-         -15, "#FF9C2A"},
+-
+-        {"McDonald's (Job)", "Work", "Sep 6, 2026",
+-         125, "#9484FA"}
+-    };
+-
+-    return data;
++void Dashboard::showEvent(QShowEvent *event) {
++    QWidget::showEvent(event);
++    if(ApiClient::instance()->authenticated()) reloadFromServer();
++}
++void Dashboard::reloadFromServer() {
++    if(!ApiClient::instance()->authenticated()) return;
++    backendStatus->setText("Loading monthly summary...");
++    ApiClient::instance()->getFinance(QDate::currentDate().toString("yyyy-MM"),this,
++        [this](const QJsonValue& value,const QString& error) {
++            if(!error.isEmpty()) {setDashboardData({});backendStatus->setText(error);return;}
++            const auto obj=value.toObject();DashboardData data;
++            data.metrics.bankBalance=obj["recorded_balance_cents"].toInteger()/100.0;
++            data.metrics.income=obj["income_cents"].toInteger()/100.0;
++            data.metrics.monthlyExpenses=obj["spent_cents"].toInteger()/100.0;
++            for(const auto& entry:obj["categories"].toArray()) {
++                auto row=entry.toObject();
++                data.categories.push_back({row["name"].toString(),row["spent_cents"].toInteger()/100.0,"#6D83FF"});
++            }
++            if(obj["uncategorized_cents"].toInteger()>0)
++                data.categories.push_back({"Uncategorized",obj["uncategorized_cents"].toInteger()/100.0,"#999999"});
++            for(const auto& entry:obj["recent_transactions"].toArray()) {
++                auto row=entry.toObject();data.transactions.push_back({row["name"].toString(),row["category"].toString(),row["date"].toString(),row["amount_cents"].toInteger()/100.0,"#6D83FF"});
++            }
++            setDashboardData(data);
++            backendStatus->setText("Live backend · "+obj["month"].toString()+" · Balance is the sum of recorded transactions.");
++        });
+ }
+ 
+ void Dashboard::setDashboardData(const DashboardData &data)
+@@ -406,6 +405,7 @@ QWidget *Dashboard::makeTransactionsSection()
+ void Dashboard::setupUI()
+ {
+     auto *outer = new QVBoxLayout(this);
++    backendStatus=new QLabel(this);backendStatus->setObjectName("dashboardBackendStatus");backendStatus->setWordWrap(true);outer->addWidget(backendStatus);
+     outer->setContentsMargins(0, 0, 0, 0);
+ 
+     auto *scroll = new QScrollArea;
+@@ -432,13 +432,13 @@ void Dashboard::setupUI()
+ 
+     grid->addWidget(
+         makeSummaryCard(
+-            "Bank Balance", &balanceValue
++            "Recorded Balance", &balanceValue
+         ), 0, 0
+     );
+ 
+     grid->addWidget(
+         makeSummaryCard(
+-            "Income", &incomeValue
++            "Monthly Income", &incomeValue
+         ), 0, 1
+     );
+ 
+@@ -450,7 +450,7 @@ void Dashboard::setupUI()
+ 
+     grid->addWidget(
+         makeSummaryCard(
+-            "Tuition Costs", &tuitionValue
++            "Student Finances", &tuitionValue
+         ), 1, 1
+     );
+ 
+@@ -487,9 +487,9 @@ void Dashboard::refreshUI()
+         money(currentData.metrics.monthlyExpenses)
+     );
+ 
+-    tuitionValue->setText(
+-        money(currentData.metrics.tuitionCosts)
+-    );
++    tuitionValue->setText("Not connected");
++    balanceValue->setProperty("financeMetric","balance");
++    expensesValue->setProperty("financeMetric","expenses");
+ 
+     // Update donut chart.
+     static_cast<BudgetDonut *>(budgetChart)
+@@ -524,6 +524,7 @@ void Dashboard::refreshUI()
+ 
+     // Update student finances.
+     clearLayout(financesLayout);
++    financesLayout->addWidget(new QLabel("Student Hub is not implemented yet."));
+ 
+     for (const auto &item : currentData.finances) {
+         auto *row = new QHBoxLayout;
+@@ -553,6 +554,7 @@ void Dashboard::refreshUI()
+ 
+     // Update money owed.
+     clearLayout(debtsLayout);
++    debtsLayout->addWidget(new QLabel("Friends & Debts is not implemented yet."));
+ 
+     for (const auto &item : currentData.debts) {
+         auto *row = new QHBoxLayout;
+diff --git a/frontend-qt/Budgy/pages/Dashboard.h b/frontend-qt/Budgy/pages/Dashboard.h
+index 0d6392b..c62023a 100644
+--- a/frontend-qt/Budgy/pages/Dashboard.h
++++ b/frontend-qt/Budgy/pages/Dashboard.h
+@@ -19,10 +19,10 @@ public:
+     explicit Dashboard(QWidget *parent = nullptr);
+ 
+     struct SummaryMetrics {
+-        double bankBalance = 1500.0;
+-        double income = 500.0;
+-        double monthlyExpenses = 350.0;
+-        double tuitionCosts = 1500.0;
++        double bankBalance = 0.0;
++        double income = 0.0;
++        double monthlyExpenses = 0.0;
++        double tuitionCosts = 0.0;
+     };
+ 
+     struct CategorySpending {
+@@ -79,7 +79,9 @@ private:
+     QWidget *makeTransactionsSection();
+ 
+     static QString money(double value, bool showSign = false);
+-    static DashboardData sampleData();
++    void reloadFromServer();
++    void showEvent(QShowEvent *event) override;
++    QLabel *backendStatus = nullptr;
+ 
+     DashboardData currentData;
+ 
+diff --git a/frontend-qt/Budgy/pages/Login.cpp b/frontend-qt/Budgy/pages/Login.cpp
+index 2562ad5..8680fec 100644
+--- a/frontend-qt/Budgy/pages/Login.cpp
++++ b/frontend-qt/Budgy/pages/Login.cpp
+@@ -1,3 +1,4 @@
++#include "../network/ApiClient.h"
+ 
+ #include "Login.h"
+ #include "../components/AuthCard.h"
+@@ -23,7 +24,7 @@ Login::Login(QWidget *parent)
+     title->setObjectName("authTitle");
+     cardLayout->addWidget(title);
+ 
+-    QLabel *subtitle = new QLabel("Budgeting for students");
++    QLabel *subtitle = new QLabel("Sprint integration · C++ backend");
+     cardLayout->addWidget(subtitle);
+ 
+     cardLayout->addSpacing(16);
+@@ -41,6 +42,7 @@ Login::Login(QWidget *parent)
+     cardLayout->addWidget(usernameLabel);
+ 
+     usernameInput = new QLineEdit();
++    usernameInput->setObjectName("loginUsername");
+     usernameInput->setPlaceholderText("Enter your username");
+     usernameInput->setFocusPolicy(Qt::StrongFocus);
+     cardLayout->addWidget(usernameInput);
+@@ -51,6 +53,7 @@ Login::Login(QWidget *parent)
+     cardLayout->addWidget(passwordLabel);
+ 
+     passwordInput = new QLineEdit();
++    passwordInput->setObjectName("loginPassword");
+     passwordInput->setPlaceholderText("Enter your password");
+     passwordInput->setEchoMode(QLineEdit::Password);
+     passwordInput->setFocusPolicy(Qt::StrongFocus);
+@@ -102,10 +105,12 @@ void Login::handleLogin()
+         return;
+     }
+ 
+-    // TODO: BACKEND INTEGRATION
+-    // Authenticate username and password using the C++ backend.
+-    // On success, emit loginSuccessful().
+-
+-    errorLabel->setText("Login is not available yet.");
+-    errorLabel->show();
++    loginButton->setEnabled(false);
++    errorLabel->setText("Signing in…");errorLabel->show();
++    ApiClient::instance()->login(username,password,this,[this](const QJsonValue&,const QString& error) {
++        loginButton->setEnabled(true);
++        passwordInput->clear();
++        if(!error.isEmpty()) {errorLabel->setText(error);errorLabel->show();return;}
++        errorLabel->hide();emit loginSuccessful();
++    });
+ }
+diff --git a/frontend-qt/Budgy/pages/Transactions.cpp b/frontend-qt/Budgy/pages/Transactions.cpp
+index 67da30e..052e48c 100644
+--- a/frontend-qt/Budgy/pages/Transactions.cpp
++++ b/frontend-qt/Budgy/pages/Transactions.cpp
+@@ -1,10 +1,14 @@
++#include "../network/ApiClient.h"
++#include <QJsonArray>
++#include <QJsonObject>
++#include <cmath>
+ 
+ #include "Transactions.h"
+ #include "../components/QtIncludes.h"
+ 
+ // Transaction categories and filters
+ static const QStringList CATEGORIES = {
+-    "Income", "Expenses", "Student Fees", "Groceries", "Housing"
++    "Uncategorized", "Income", "Expenses", "Student Fees", "Groceries", "Housing"
+ };
+ 
+ static const QStringList FILTERS = {
+@@ -18,31 +22,42 @@ Transactions::Transactions(QWidget *parent)
+ {
+     setObjectName("transactionsPage");
+ 
+-    loadSampleTransactions();
+     setupUI();
++    connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this] {
++        categoryOptions={};transactions.clear();currentPage=1;currentFilter="All";currentSearch.clear();
++        searchInput->clear();updateFilterButtons();refreshTransactions();
++        if(ApiClient::instance()->authenticated()) {loadCategories();reloadFromServer();}
++        else backendStatus->setText("Signed out");
++    });
++    connect(ApiClient::instance(),&ApiClient::dataChanged,this,[this] {loadCategories();reloadFromServer();});
+     refreshTransactions();
+ }
+ 
+-// Initial sample transactions from the React frontend
+-void Transactions::loadSampleTransactions()
+-{
+-    transactions = {
+-        {1, "Metro", "Groceries", QDate(2026, 9, 24), -65.00},
+-        {2, "Kingston Landlords", "Housing", QDate(2026, 9, 23), -700.00},
+-        {3, "Stages", "Expenses", QDate(2026, 9, 15), -15.00},
+-        {4, "McDonald's (Job)", "Income", QDate(2026, 9, 6), 125.00},
+-        {5, "Queen's Tuition", "Student Fees", QDate(2026, 9, 5), -3200.00},
+-        {6, "Food Basics", "Groceries", QDate(2026, 9, 4), -48.35},
+-        {7, "OSAP Disbursement", "Income", QDate(2026, 9, 2), 2800.00},
+-        {8, "Campus Bookstore", "Student Fees", QDate(2026, 9, 1), -182.40},
+-        {9, "Utilities Kingston", "Housing", QDate(2026, 8, 30), -86.12},
+-        {10, "Spotify", "Expenses", QDate(2026, 8, 28), -6.99},
+-        {11, "No Frills", "Groceries", QDate(2026, 8, 26), -52.80},
+-        {12, "McDonald's (Job)", "Income", QDate(2026, 8, 23), 140.00},
+-        {13, "Kingston Transit", "Expenses", QDate(2026, 8, 20), -26.00},
+-        {14, "Student Activity Fee", "Student Fees", QDate(2026, 8, 18), -95.00},
+-        {15, "Kingston Landlords", "Housing", QDate(2026, 8, 15), -700.00}
+-    };
++void Transactions::loadCategories() {
++    if(!ApiClient::instance()->authenticated()) {categoryOptions={};return;}
++    ApiClient::instance()->listCategories(this,[this](const QJsonValue& value,const QString& error) {
++        if(!error.isEmpty()) {backendStatus->setText(error);return;}
++        categoryOptions=value.toArray();refreshTransactions();
++    });
++}
++
++// Fetch actual owner-scoped rows. The existing UI keeps its local search/paging.
++void Transactions::reloadFromServer() {
++    backendStatus->setText("Loading from " + ApiClient::instance()->baseUrl());
++    ApiClient::instance()->listTransactions(100,0,this,
++        [this](const QJsonValue& value,const QString& error) {
++            if(!error.isEmpty()) {backendStatus->setText(error);return;}
++            transactions.clear();
++            for(const auto& entry:value.toArray()) {
++                auto row=entry.toObject();
++                transactions.append({row["id"].toInteger(),row["name"].toString(),
++                    row["category"].toString("Uncategorized"),QDate::fromString(row["date"].toString(),Qt::ISODate),
++                    row["amount_cents"].toInteger()/100.0});
++            }
++            backendStatus->setText(QString("Live backend · %1 · %2 · latest %3 records (limit 100)")
++                .arg(ApiClient::instance()->username(),ApiClient::instance()->role()).arg(transactions.size()));
++            refreshTransactions();
++        });
+ }
+ 
+ // Builds the Transactions interface
+@@ -69,7 +84,13 @@ void Transactions::setupUI()
+     addButton->setCursor(Qt::PointingHandCursor);
+     toolbar->addWidget(addButton);
+ 
++    QPushButton *reloadButton=new QPushButton("Refresh from server",this);
++    toolbar->addWidget(reloadButton);
++    connect(reloadButton,&QPushButton::clicked,this,&Transactions::reloadFromServer);
+     mainLayout->addLayout(toolbar);
++    backendStatus=new QLabel("Sign in to load your transactions",this);
++    backendStatus->setObjectName("backendStatus");backendStatus->setWordWrap(true);
++    mainLayout->addWidget(backendStatus);
+ 
+     // Category filter buttons
+     QHBoxLayout *filtersLayout = new QHBoxLayout();
+@@ -221,6 +242,8 @@ void Transactions::refreshTransactions()
+     for (const Transaction &transaction : transactions) {
+         bool matchesCategory =
+             currentFilter == "All" ||
++            (currentFilter=="Income" && transaction.amount>0) ||
++            (currentFilter=="Expenses" && transaction.amount<0) ||
+             transaction.category == currentFilter;
+ 
+         bool matchesSearch =
+@@ -263,10 +286,12 @@ void Transactions::refreshTransactions()
+         // Editable category dropdown
+         QComboBox *categoryBox = new QComboBox(transactionTable);
+         categoryBox->setObjectName("txCategory");
+-        categoryBox->addItems(CATEGORIES);
++        categoryBox->addItem("Uncategorized");
++        for(const auto& c:categoryOptions) categoryBox->addItem(c.toObject()["name"].toString());
+         categoryBox->setCurrentText(transaction.category);
+ 
+-        int transactionId = transaction.id;
++        categoryBox->setEnabled(ApiClient::instance()->authenticated());
++        qint64 transactionId = transaction.id;
+ 
+         connect(categoryBox, &QComboBox::currentTextChanged,
+                 this, [this, transactionId](const QString &category) {
+@@ -351,20 +376,18 @@ void Transactions::nextPage()
+ }
+ 
+ // Updates a transaction's category
+-void Transactions::changeCategory(int transactionId,
++void Transactions::changeCategory(qint64 transactionId,
+                                   const QString &category)
+ {
+-    for (Transaction &transaction : transactions) {
+-        if (transaction.id == transactionId) {
+-            transaction.category = category;
+-            break;
+-        }
++    QJsonValue categoryId=QJsonValue::Null;
++    for(const auto& c:categoryOptions) if(c.toObject()["name"].toString()==category) categoryId=c.toObject()["id"];
++    for(const auto& transaction:transactions) if(transaction.id==transactionId) {
++        ApiClient::instance()->request("PUT",QString("api/transactions/%1").arg(transactionId),
++            {{"name",transaction.name},{"date",transaction.date.toString(Qt::ISODate)},
++             {"amount_cents",qint64(std::llround(transaction.amount*100))},{"category_id",categoryId}},this,
++            [this](const QJsonValue&,const QString& error) {if(!error.isEmpty()) {backendStatus->setText(error);refreshTransactions();}});
++        return;
+     }
+-
+-    // TODO: BACKEND INTEGRATION
+-    // Persist the category change when the backend is ready.
+-
+-    refreshTransactions();
+ }
+ 
+ // Formats a date for display
+@@ -404,6 +427,7 @@ void Transactions::openAddTransaction()
+     // Transaction name
+     QLineEdit *nameInput = new QLineEdit(&dialog);
+     nameInput->setPlaceholderText("e.g. Metro");
++    nameInput->setObjectName("newTransactionName");
+ 
+     // Transaction type
+     QComboBox *typeInput = new QComboBox(&dialog);
+@@ -413,12 +437,16 @@ void Transactions::openAddTransaction()
+     QDoubleSpinBox *amountInput = new QDoubleSpinBox(&dialog);
+     amountInput->setRange(0.00, 1000000000.00);
+     amountInput->setDecimals(2);
++    amountInput->setObjectName("newTransactionAmount");
+     amountInput->setPrefix("$");
+ 
+     // Category
+     QComboBox *categoryInput = new QComboBox(&dialog);
+-    categoryInput->addItems(CATEGORIES);
+-    categoryInput->setCurrentText("Groceries");
++    categoryInput->setObjectName("newTransactionCategory");
++    categoryInput->addItem("Uncategorized",QVariant());
++    for(const auto& c:categoryOptions) categoryInput->addItem(c.toObject()["name"].toString(),c.toObject()["id"].toInteger());
++    categoryInput->setCurrentText("Uncategorized");
++
+ 
+     // Date
+     QDateEdit *dateInput = new QDateEdit(QDate::currentDate(), &dialog);
+@@ -481,36 +509,18 @@ void Transactions::openAddTransaction()
+                     return;
+                 }
+ 
+-                // Generate a unique local transaction ID
+-                int newId = 1;
+-                for (const Transaction &transaction : transactions) {
+-                    newId = qMax(newId, transaction.id + 1);
+-                }
+-
+-                // Income is positive; purchases are negative
+-                if (typeInput->currentText() == "Purchase") {
+-                    amount = -amount;
+-                }
+-
+-                Transaction newTransaction = {
+-                    newId,
+-                    name,
+-                    categoryInput->currentText(),
+-                    dateInput->date(),
+-                    amount
+-                };
+-
+-                transactions.prepend(newTransaction);
+-
+-                // TODO: BACKEND INTEGRATION
+-                // Save the new transaction when the backend is ready.
+-
+-                currentFilter = "All";
+-                currentPage = 1;
+-                updateFilterButtons();
+-                refreshTransactions();
+-
+-                dialog.accept();
++                if(typeInput->currentText()=="Purchase") amount=-amount;
++                const qint64 cents=std::llround(amount*100.0);
++                submitButton->setEnabled(false);
++                TransactionDraft draft{name,dateInput->date(),cents,std::nullopt};
++                if(categoryInput->currentData().isValid()) draft.categoryId=categoryInput->currentData().toLongLong();
++                ApiClient::instance()->createTransaction(draft,&dialog,
++                    [this,&dialog,errorLabel,submitButton](const QJsonValue&,const QString& error) {
++                        submitButton->setEnabled(true);
++                        if(!error.isEmpty()) {errorLabel->setText(error);errorLabel->show();return;}
++                        currentFilter="All";currentPage=1;updateFilterButtons();
++                        reloadFromServer();dialog.accept();
++                    });
+             });
+ 
+     dialog.exec();
+diff --git a/frontend-qt/Budgy/pages/Transactions.h b/frontend-qt/Budgy/pages/Transactions.h
+index 31db0a0..0394b81 100644
+--- a/frontend-qt/Budgy/pages/Transactions.h
++++ b/frontend-qt/Budgy/pages/Transactions.h
+@@ -6,6 +6,7 @@
+ #include <QVector>
+ #include <QString>
+ #include <QDate>
++#include <QJsonArray>
+ 
+ class QLineEdit;
+ class QPushButton;
+@@ -16,7 +17,7 @@ class QHBoxLayout;
+ // Represents one transaction
+ struct Transaction
+ {
+-    int id;
++    qint64 id;
+     QString name;
+     QString category;
+     QDate date;
+@@ -42,7 +43,7 @@ private slots:
+ 
+     // Transaction management
+     void openAddTransaction();
+-    void changeCategory(int transactionId, const QString &category);
++    void changeCategory(qint64 transactionId, const QString &category);
+ 
+ private:
+     // Local transaction data
+@@ -66,7 +67,10 @@ private:
+ 
+     // Page setup
+     void setupUI();
+-    void loadSampleTransactions();
++    void loadCategories();
++    QJsonArray categoryOptions;
++    void reloadFromServer();
++    QLabel *backendStatus;
+ 
+     // Update visible transactions
+     void refreshTransactions();
+diff --git a/frontend-qt/Budgy/resources.qrc b/frontend-qt/Budgy/resources.qrc
+index c674436..be6e3a0 100644
+--- a/frontend-qt/Budgy/resources.qrc
++++ b/frontend-qt/Budgy/resources.qrc
+@@ -11,6 +11,6 @@
+         <file alias="StudentHub.qss">styles/StudentHub.qss</file>
+         <file alias="FriendsDebt.qss">styles/FriendsDebt.qss</file>
+         <file alias="BudgetWrapped.qss">styles/BudgetWrapped.qss</file>
+-        <file>styles/ProfileMenu.qss</file>
++        <file alias="ProfileMenu.qss">styles/ProfileMenu.qss</file>
+     </qresource>
+ </RCC>
+diff --git a/frontend-qt/Budgy/SprintSmoke.pro b/frontend-qt/Budgy/SprintSmoke.pro
+new file mode 100644
+index 0000000..8da741d
+--- /dev/null
++++ b/frontend-qt/Budgy/SprintSmoke.pro
+@@ -0,0 +1,6 @@
++include(Budgy.pro)
++QT += testlib
++CONFIG += testcase
++TARGET = BudgySprintSmoke
++SOURCES -= main.cpp
++SOURCES += tests/QtSprintSmoke.cpp
+diff --git a/frontend-qt/Budgy/network/ApiClient.cpp b/frontend-qt/Budgy/network/ApiClient.cpp
+new file mode 100644
+index 0000000..2cd9aa1
+--- /dev/null
++++ b/frontend-qt/Budgy/network/ApiClient.cpp
+@@ -0,0 +1,77 @@
++#include "ApiClient.h"
++#include <QCoreApplication>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QNetworkReply>
++#include <QNetworkRequest>
++
++ApiClient* ApiClient::instance() {
++    static auto* client=new ApiClient(QCoreApplication::instance());return client;
++}
++ApiClient::ApiClient(QObject* parent):QObject(parent),network_(this) {
++    QString endpoint=qEnvironmentVariable("BUDGY_API_BASE_URL","https://ttinker.net/budgy-debug/");
++    if(!endpoint.endsWith('/')) endpoint+='/';
++    base_=QUrl(endpoint);
++}
++void ApiClient::request(const QByteArray& method,const QString& path,const QJsonObject& body,QObject* context,Callback callback) {
++    const bool local=base_.host()=="127.0.0.1" || base_.host()=="localhost";
++    if(!base_.isValid() || !base_.userInfo().isEmpty() || (base_.scheme()!="https" && !(local && base_.scheme()=="http"))) {
++        callback({},"Backend URL must use HTTPS (HTTP is allowed only on localhost).");return;
++    }
++    QNetworkRequest req(base_.resolved(QUrl(path)));
++    req.setTransferTimeout(15000);
++    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
++    req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
++    req.setRawHeader("X-Budgy-Request","1");
++    if(!token_.isEmpty()) req.setRawHeader("Authorization","Bearer "+token_);
++    auto* reply=network_.sendCustomRequest(req,method,method=="GET" ? QByteArray() : QJsonDocument(body).toJson(QJsonDocument::Compact));
++    const auto generation=generation_;
++    connect(reply,&QNetworkReply::finished,reply,&QObject::deleteLater);
++    connect(reply,&QNetworkReply::finished,context,[this,reply,generation,callback,method,path] {
++        if(generation!=generation_) return; // Drop a response from an old signed-in account.
++        const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
++        auto doc=QJsonDocument::fromJson(reply->readAll());
++        QJsonValue value=doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
++        if(status<200 || status>=300 || reply->error()!=QNetworkReply::NoError) {
++            QString message=doc.object().value("error").toString();
++            if(message.isEmpty()) message=status ? QString("Backend returned HTTP %1.").arg(status) : "Cannot reach the backend. Check connection and retry.";
++            const auto requestId=reply->rawHeader("X-Request-Id");
++            if(!requestId.isEmpty()) message+=" [request "+QString::fromLatin1(requestId)+"]";
++            if(status==401 && authenticated()) {token_.clear();username_.clear();role_.clear();++generation_;emit sessionChanged();}
++            callback({},message);return;
++        }
++        if(method!="GET" && (path.startsWith("api/transactions") || path.startsWith("api/categories") || path=="api/finance")) emit dataChanged();
++        callback(value,{});
++    });
++}
++void ApiClient::login(const QString& username,const QString& password,QObject* context,Callback callback) {
++    request("POST","api/auth/login",{{"username",username},{"password",password}},context,[this,callback](const QJsonValue& value,const QString& error) {
++        if(!error.isEmpty()) {callback(value,error);return;}
++        auto object=value.toObject();
++        auto token=object.value("token").toString().toLatin1();
++        if(token.size()!=64) {callback({},"Backend returned an invalid session.");return;}
++        token_=token;username_=object.value("username").toString();role_=object.value("role").toString();
++        ++generation_;emit sessionChanged();callback(value,{});
++    });
++}
++void ApiClient::logout() {
++    if(authenticated()) request("POST","api/auth/logout",{},this,[](const QJsonValue&,const QString&){});
++    token_.clear();username_.clear();role_.clear();++generation_;emit sessionChanged();
++}
++
++void ApiClient::createTransaction(const TransactionDraft& draft,QObject* context,Callback callback) {
++    request("POST","api/transactions",
++        {{"name",draft.name},{"date",draft.date.toString(Qt::ISODate)},
++         {"amount_cents",draft.amountCents},
++         {"category_id",draft.categoryId ? QJsonValue(*draft.categoryId) : QJsonValue(QJsonValue::Null)}},
++        context,std::move(callback));
++}
++void ApiClient::listTransactions(int limit,int offset,QObject* context,Callback callback) {
++    request("GET",QString("api/transactions?limit=%1&offset=%2").arg(limit).arg(offset),{},context,std::move(callback));
++}
++void ApiClient::getFinance(const QString& month,QObject* context,Callback callback) {
++    request("GET","api/finance?month="+QString::fromLatin1(QUrl::toPercentEncoding(month)),{},context,std::move(callback));
++}
++void ApiClient::listCategories(QObject* context,Callback callback) {
++    request("GET","api/categories",{},context,std::move(callback));
++}
+diff --git a/frontend-qt/Budgy/network/ApiClient.h b/frontend-qt/Budgy/network/ApiClient.h
+new file mode 100644
+index 0000000..20006e6
+--- /dev/null
++++ b/frontend-qt/Budgy/network/ApiClient.h
+@@ -0,0 +1,48 @@
++#pragma once
++#include <QObject>
++#include <QJsonObject>
++#include <QJsonValue>
++#include <QNetworkAccessManager>
++#include <QUrl>
++#include <functional>
++#include <QDate>
++#include <optional>
++
++// Public SDK input: dollars are converted to signed integer cents by the UI once.
++struct TransactionDraft {
++    QString name;
++    QDate date;
++    qint64 amountCents;
++    std::optional<qint64> categoryId;
++};
++
++// Shared by all Qt pages. Tokens stay in process memory, never in files or logs.
++class ApiClient : public QObject {
++    Q_OBJECT
++public:
++    using Callback=std::function<void(const QJsonValue&,const QString&)>;
++    static ApiClient* instance();
++    explicit ApiClient(QObject* parent=nullptr);
++    void request(const QByteArray& method,const QString& path,const QJsonObject& body,QObject* context,Callback callback);
++    void login(const QString& username,const QString& password,QObject* context,Callback callback);
++    void logout();
++    // Named remote operations. Pages do not need HTTP paths or JSON field names.
++    void createTransaction(const TransactionDraft& draft,QObject* context,Callback callback);
++    void listTransactions(int limit,int offset,QObject* context,Callback callback);
++    void getFinance(const QString& month,QObject* context,Callback callback);
++    void listCategories(QObject* context,Callback callback);
++
++    bool authenticated() const {return !token_.isEmpty();}
++    QString username() const {return username_;}
++    QString role() const {return role_;}
++    QString baseUrl() const {return base_.toString();}
++signals:
++    void sessionChanged();
++    void dataChanged();
++private:
++    QNetworkAccessManager network_;
++    QUrl base_;
++    QByteArray token_;
++    QString username_,role_;
++    unsigned generation_=0;
++};
+diff --git a/frontend-qt/Budgy/tests/QtSprintSmoke.cpp b/frontend-qt/Budgy/tests/QtSprintSmoke.cpp
+new file mode 100644
+index 0000000..7d843f9
+--- /dev/null
++++ b/frontend-qt/Budgy/tests/QtSprintSmoke.cpp
+@@ -0,0 +1,136 @@
++#include <QtTest>
++#include <QDialog>
++#include <QComboBox>
++#include <QInputDialog>
++#include "../pages/Dashboard.h"
++#include "../pages/BudgetGoals.h"
++#include "../components/Layout.h"
++#include <QDoubleSpinBox>
++#include <QJsonArray>
++#include <QLabel>
++#include <QLineEdit>
++#include <QPushButton>
++#include <QTableWidget>
++#include <QTimer>
++#include <QUuid>
++#include "../budgy.h"
++#include "../network/ApiClient.h"
++#include "../pages/Login.h"
++#include "../pages/Transactions.h"
++
++class QtSprintSmoke:public QObject {
++    Q_OBJECT
++private slots:
++    void actualWidgetsAndApi() {
++        ApiClient* api=ApiClient::instance();
++        const auto suffix=QUuid::createUuid().toString(QUuid::Id128).left(12);
++        const QString alice="qt_alice_"+suffix,bob="qt_bob_"+suffix,password="Synthetic-only-"+suffix;
++        bool done=false;QString failure;QJsonValue result;
++        auto call=[&](const QByteArray& method,const QString& path,const QJsonObject& body) {
++            done=false;failure.clear();result={};
++            api->request(method,path,body,this,[&](const QJsonValue& value,const QString& error){result=value;failure=error;done=true;});
++        };
++        for(const auto& user:{alice,bob}) {
++            call("POST","api/auth/register",{{"username",user},{"password",password}});
++            QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY2(failure.isEmpty(),qPrintable(failure));
++        }
++        Budgy window;window.show();
++        auto* login=window.findChild<Login*>();QVERIFY(login);
++        auto* username=login->findChild<QLineEdit*>("loginUsername");
++        auto* secret=login->findChild<QLineEdit*>("loginPassword");QVERIFY(username);QVERIFY(secret);
++        username->setText(alice);secret->setText("wrong-password");
++        QMetaObject::invokeMethod(login,"handleLogin");
++        QTRY_VERIFY_WITH_TIMEOUT(secret->text().isEmpty(),20000);
++        QVERIFY(!api->authenticated());QVERIFY(login->isVisible());
++        secret->setText(password);QMetaObject::invokeMethod(login,"handleLogin");
++        QTRY_VERIFY_WITH_TIMEOUT(api->authenticated(),20000);
++        QCOMPARE(api->username(),alice);QCOMPARE(api->role(),QString("user"));
++        auto* transactions=window.findChild<Transactions*>();QVERIFY(transactions);
++        auto* table=transactions->findChild<QTableWidget*>("txTable");QVERIFY(table);
++        auto* status=transactions->findChild<QLabel*>("backendStatus");QVERIFY(status);
++        QTRY_VERIFY_WITH_TIMEOUT(status->text().startsWith("Live backend"),20000);
++        QVERIFY(transactions->isVisible());QCOMPARE(table->item(0,0)->text(),QString("No transactions found."));
++        call("POST","api/categories",{{"name","Groceries"}});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
++        auto categoryId=result.toObject()["id"].toInteger();
++        QTRY_VERIFY_WITH_TIMEOUT(status->text().startsWith("Live backend"),20000);
++        QTest::qWait(250);
++        // A caller can bypass UI validation: the server must still reject invalid data.
++        done=false;failure.clear();
++        api->createTransaction({"Invalid SDK date",QDate(),-100,std::nullopt},this,
++            [&](const QJsonValue&,const QString& error){failure=error;done=true;});
++        QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(!failure.isEmpty());
++        // Exercise the real modal and its connected Add slot within Qt's event loop.
++        bool filled=false;
++        QTimer timer;timer.setInterval(20);
++        connect(&timer,&QTimer::timeout,this,[&] {
++            auto* modal=qobject_cast<QDialog*>(QApplication::activeModalWidget());
++            if(!modal || filled) return;
++            auto* name=modal->findChild<QLineEdit*>("newTransactionName");
++            auto* amount=modal->findChild<QDoubleSpinBox*>("newTransactionAmount");
++            auto* submit=modal->findChild<QPushButton*>("txAddButton");
++            if(!name || !amount || !submit) return;
++            auto* category=modal->findChild<QComboBox*>("newTransactionCategory");
++            if(!category || category->findText("Groceries")<0) return;
++            category->setCurrentText("Groceries");
++            filled=true;name->setText("Sprint demo groceries");amount->setValue(24.50);submit->click();
++        });
++        timer.start();
++        QTimer::singleShot(20000,this,[]{if(auto* modal=qobject_cast<QDialog*>(QApplication::activeModalWidget())) modal->reject();});
++        QMetaObject::invokeMethod(transactions,"openAddTransaction");timer.stop();QVERIFY(filled);
++        QTRY_VERIFY_WITH_TIMEOUT(table->item(0,0)->text()=="Sprint demo groceries",20000);
++        QCOMPARE(table->item(0,3)->text(),QString("-$24.50"));
++        auto* dashboard=window.findChild<Dashboard*>();QVERIFY(dashboard);
++        QLabel* expenses=nullptr;for(auto* label:dashboard->findChildren<QLabel*>()) if(label->property("financeMetric").toString()=="expenses") expenses=label;QVERIFY(expenses);
++        QTRY_COMPARE_WITH_TIMEOUT(expenses->text(),QString("$24.50"),20000);
++        auto* layout=window.findChild<Layout*>();QVERIFY(layout);
++        layout->showPage("budget-goals");
++        auto* budgets=window.findChild<BudgetGoals*>();QVERIFY(budgets);
++        QTRY_VERIFY_WITH_TIMEOUT(budgets->findChild<QLabel*>("budgetBackendStatus")->text().startsWith("No monthly"),20000);
++        // Exercise the team's Edit Budget button and both real dialogs.
++        int budgetStep=0;QTimer budgetTimer;budgetTimer.setInterval(30);
++        connect(&budgetTimer,&QTimer::timeout,this,[&] {
++            auto* dialog=qobject_cast<QInputDialog*>(QApplication::activeModalWidget());if(!dialog) return;
++            if(budgetStep==0) {++budgetStep;dialog->setTextValue("Monthly total");dialog->accept();}
++            else if(budgetStep==1 && dialog->inputMode()==QInputDialog::DoubleInput) {++budgetStep;dialog->setDoubleValue(100.00);dialog->accept();}
++        });
++        QPushButton* edit=nullptr;for(auto* button:budgets->findChildren<QPushButton*>()) if(button->text()=="Edit Budget") edit=button;
++        QVERIFY(edit);budgetTimer.start();edit->click();budgetTimer.stop();QCOMPARE(budgetStep,2);
++        QTRY_VERIFY_WITH_TIMEOUT(budgets->findChild<QLabel*>("bgTotal")->text().contains("$100.00"),20000);
++        call("GET","api/finance?month="+QDate::currentDate().toString("yyyy-MM"),{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
++        QCOMPARE(result.toObject()["budget_cents"].toInteger(),qint64(10000));
++        QCOMPARE(result.toObject()["categories"].toArray()[0].toObject()["spent_cents"].toInteger(),qint64(2450));
++        layout->showPage("dashboard");
++        QTRY_VERIFY_WITH_TIMEOUT(dashboard->findChild<QLabel*>("dashboardBackendStatus")->text().startsWith("Live backend"),20000);
++        auto dashboardScreenshot=qEnvironmentVariable("BUDGY_DASHBOARD_SCREENSHOT");
++        if(!dashboardScreenshot.isEmpty()) QVERIFY(window.grab().save(dashboardScreenshot));
++        layout->showPage("transactions");
++        auto screenshot=qEnvironmentVariable("BUDGY_QT_SCREENSHOT");
++        if(!screenshot.isEmpty()) QVERIFY(window.grab().save(screenshot));
++        call("GET","api/transactions",{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
++        QCOMPARE(result.toArray().size(),1);auto id=result.toArray()[0].toObject()["id"].toInteger();
++        QCOMPARE(result.toArray()[0].toObject()["category_id"].toInteger(),categoryId);
++        call("GET","api/admin/users",{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.contains("Administrator"));
++        // Revoke first session, then sign into a different account through the same widgets.
++        call("POST","api/auth/logout",{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
++        api->logout();QVERIFY(login->isVisible());
++        username->setText(bob);secret->setText(password);QMetaObject::invokeMethod(login,"handleLogin");
++        QTRY_COMPARE_WITH_TIMEOUT(api->username(),bob,20000);
++        QTRY_VERIFY_WITH_TIMEOUT(status->text().contains(bob) && status->text().startsWith("Live backend"),20000);
++        QCOMPARE(table->item(0,0)->text(),QString("No transactions found."));
++        QTRY_COMPARE_WITH_TIMEOUT(expenses->text(),QString("$0.00"),20000);
++        call("GET",QString("api/transactions/%1").arg(id),{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);
++        QVERIFY(!failure.isEmpty());
++        api->logout();username->setText(alice);secret->setText(password);QMetaObject::invokeMethod(login,"handleLogin");
++        QTRY_COMPARE_WITH_TIMEOUT(api->username(),alice,20000);
++        QTRY_VERIFY_WITH_TIMEOUT(table->item(0,0)->text()=="Sprint demo groceries",20000);
++        QTRY_COMPARE_WITH_TIMEOUT(expenses->text(),QString("$24.50"),20000);
++        call("GET","api/finance?month="+QDate::currentDate().toString("yyyy-MM"),{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
++        QCOMPARE(result.toObject()["budget_cents"].toInteger(),qint64(10000));
++        call("DELETE",QString("api/transactions/%1").arg(id),{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
++        call("POST","api/auth/logout",{});QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
++        api->logout();
++        qInfo("PASS: actual Qt login, Add dialog, API cents, logout, re-login persistence, two-account isolation and admin denial.");
++    }
++};
++QTEST_MAIN(QtSprintSmoke)
++#include "QtSprintSmoke.moc"

@@ -19,10 +19,10 @@ public:
     explicit Dashboard(QWidget *parent = nullptr);
 
     struct SummaryMetrics {
-        double bankBalance = 1500.0;
-        double income = 500.0;
-        double monthlyExpenses = 350.0;
-        double tuitionCosts = 1500.0;
+        double bankBalance = 0.0;
+        double income = 0.0;
+        double monthlyExpenses = 0.0;
+        double tuitionCosts = 0.0;
     };
 
     struct CategorySpending {
@@ -57,15 +57,9 @@ public:
         QVector<DebtEntry> debts;
         QVector<RecentTransaction> transactions;
     };
- 
-    void setDashboardData(const DashboardData &data);
 
-    void setStudentFinances(
-    double totalCredits,
-    double tuitionAndFees,
-    double totalFunding,
-    double remainingGap
-);
+    void setDashboardData(const DashboardData &data);
+    void setStudentFinances(double credits,double tuition,double funding,double gap);
 
 signals:
     void pageRequested(const QString &pageId);
@@ -86,9 +80,15 @@ private:
     QWidget *makeTransactionsSection();
 
     static QString money(double value, bool showSign = false);
-    static DashboardData sampleData();
+    void reloadFromServer();
+    void reloadDebtSummary();
+    QVector<DebtEntry> serverDebts;
+    void showEvent(QShowEvent *event) override;
+    QLabel *backendStatus = nullptr;
 
     DashboardData currentData;
+    QVector<FinanceEntry> studentFinances;
+    double studentTuition = 0;
 
     QLabel *balanceValue = nullptr;
     QLabel *incomeValue = nullptr;

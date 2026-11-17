@@ -3,6 +3,8 @@
 #include "../components/QtIncludes.h"
 #include <QVector>
 #include <QDate>
+#include <QJsonArray>
+#include <optional>
 
 // A single transaction (negative amount = purchase, positive = income)
 struct Transaction {
@@ -18,7 +20,8 @@ class AddTransactionModal : public QDialog {
     Q_OBJECT
 
 public:
-    explicit AddTransactionModal(QWidget *parent = nullptr);
+    explicit AddTransactionModal(const QJsonArray& categories, QWidget *parent = nullptr);
+    std::optional<qint64> selectedCategory() const;
     Transaction getNewTransaction() const;
 
 private slots:
@@ -49,7 +52,16 @@ private slots:
     void onNextPage();
 
 private:
-    void seedInitialTransactions();
+    void reloadFromServer();
+    void loadCategories();
+    void rebuildFilters();
+    QJsonArray categoryOptions;
+    QLabel* backendStatus = nullptr;
+    unsigned epoch = 0;
+    unsigned rowsRequest = 0;
+    unsigned categoriesRequest = 0;
+    bool busy = true;
+    void setBusy(bool value);
     void setupUi();
     void applyStyles();
     void refreshUI();

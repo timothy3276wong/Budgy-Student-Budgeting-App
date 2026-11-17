@@ -1,3 +1,7 @@
+# Historical standalone client
+
+The shared team app is `frontend-qt/Budgy/Budgy.pro`. Use that project for the authenticated server connection; see [quick setup](../MIDDLEWARE_QUICKSTART.md). The source below is retained as an earlier standalone client.
+
 # Budgy Frontend (Qt)
 
 Qt 6 Widgets desktop app. Talks to the backend over HTTP at `http://localhost:18080` (see `backend/API.md`).

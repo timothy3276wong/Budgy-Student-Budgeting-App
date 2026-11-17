@@ -3,6 +3,7 @@
 #define STUDENTHUB_H
 
 #include "../components/QtIncludes.h"
+#include <QJsonArray>
 
 class StudentHub : public QWidget{
     Q_OBJECT
@@ -10,6 +11,9 @@ class StudentHub : public QWidget{
 public:
     explicit StudentHub(QWidget *parent = nullptr);
     void publishFinances();
+private slots:
+    void reloadFromServer();
+    void saveToServer();
 
 signals:
     void financesChanged(
@@ -46,6 +50,17 @@ private:
         QVector<Semester> semesters;
     };
 
+    QJsonArray encodeYears() const;
+    void decodeYears(const QJsonArray& years);
+    QLabel* backendStatus = nullptr;
+    QPushButton* saveButton = nullptr;
+    QPushButton* reloadButton = nullptr;
+    QWidget* editor = nullptr;
+    qint64 revision = 0;
+    unsigned epoch = 0;
+    bool loaded = false;
+    bool busy = false;
+    QJsonArray savedYears;
     QVector<AcademicYear> academicYears;
 
     int selectedYear = -1;

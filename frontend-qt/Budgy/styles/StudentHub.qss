@@ -1,131 +1,131 @@
-QWidget#studentHubPage { 
-    background: #f6f7fc; 
-    color: #172554; 
+QWidget#studentHubPage {
+    background: #f6f7fc;
+    color: #172554;
 }
 
-QWidget#studentHubContent { 
-    background: #f6f7fc; 
+QWidget#studentHubContent {
+    background: #f6f7fc;
 }
 
-QScrollArea#studentHubScroll { 
-    background: #f6f7fc; 
-    border: none; 
+QScrollArea#studentHubScroll {
+    background: #f6f7fc;
+    border: none;
 }
 
-QWidget#studentHubPage QLabel { 
-    color: #172554; 
-    background: transparent; 
+QWidget#studentHubPage QLabel {
+    color: #172554;
+    background: transparent;
 }
 
-QWidget#studentHubPage QLabel[role="intro"] { 
-    font-size: 13px; 
-    color: #64748b; 
-    padding-bottom: 8px; 
+QWidget#studentHubPage QLabel[role="intro"] {
+    font-size: 13px;
+    color: #64748b;
+    padding-bottom: 8px;
 }
 
-QWidget#studentHubPage QLabel[role="fieldHeading"] { 
-    font-size: 13px; 
-    font-weight: 600; 
-    min-width: 90px; 
+QWidget#studentHubPage QLabel[role="fieldHeading"] {
+    font-size: 13px;
+    font-weight: 600;
+    min-width: 90px;
 }
 
-QWidget#studentHubPage QLabel[role="statusHeading"] { 
-    font-size: 17px; 
-    font-weight: 700; 
+QWidget#studentHubPage QLabel[role="statusHeading"] {
+    font-size: 17px;
+    font-weight: 700;
 }
 
-QWidget#studentHubPage QLabel[role="sectionHeading"] { 
-    font-size: 16px; 
-    font-weight: 700; 
+QWidget#studentHubPage QLabel[role="sectionHeading"] {
+    font-size: 16px;
+    font-weight: 700;
 }
 
-QWidget#studentHubPage QLabel[role="cardHeading"] { 
-    font-size: 12px; 
-    color: #64748b; 
+QWidget#studentHubPage QLabel[role="cardHeading"] {
+    font-size: 12px;
+    color: #64748b;
 }
 
-QWidget#studentHubPage QLabel[role="cardValue"] { 
-    font-size: 21px; 
-    font-weight: 700; 
+QWidget#studentHubPage QLabel[role="cardValue"] {
+    font-size: 21px;
+    font-weight: 700;
 }
 
-QWidget#studentHubPage QLabel[role="muted"] { 
-    color: #64748b; 
-    font-size: 12px; 
+QWidget#studentHubPage QLabel[role="muted"] {
+    color: #64748b;
+    font-size: 12px;
 }
 
-QFrame#studentHubCard, QFrame#studentHubSection { 
-    background: white; 
-    border: 1px solid #e0e6f2; 
-    border-radius: 12px; 
+QFrame#studentHubCard, QFrame#studentHubSection {
+    background: white;
+    border: 1px solid #e0e6f2;
+    border-radius: 12px;
 }
 
 QWidget#studentHubPage QComboBox, QWidget#studentHubPage QLineEdit {
-    color: #172554; 
-    background: white; 
-    border: 1px solid #d6ddec; 
+    color: #172554;
+    background: white;
+    border: 1px solid #d6ddec;
     border-radius: 5px;
-    min-height: 31px; 
+    min-height: 31px;
     padding: 2px 8px;
 }
 
-QWidget#studentHubPage QComboBox QAbstractItemView { 
-    color: #172554; 
-    background: white; 
-    selection-background-color: #e9e7ff; 
-    selection-color: #172554; 
+QWidget#studentHubPage QComboBox QAbstractItemView {
+    color: #172554;
+    background: white;
+    selection-background-color: #e9e7ff;
+    selection-color: #172554;
 }
 
-QWidget#studentHubPage QPushButton { 
-    background: #eeebff; 
-    color: #4936a8; 
-    border: 1px solid #dcd5ff; 
-    border-radius: 7px; 
+QWidget#studentHubPage QPushButton {
+    background: #eeebff;
+    color: #4936a8;
+    border: 1px solid #dcd5ff;
+    border-radius: 7px;
     padding: 8px 13px;
 }
 
-QWidget#studentHubPage QPushButton[role="primary"] { 
-    background: #172554; 
-    color: white; 
-    border-color: #172554; 
+QWidget#studentHubPage QPushButton[role="primary"] {
+    background: #172554;
+    color: white;
+    border-color: #172554;
 }
 
-QWidget#studentHubPage QPushButton[role="danger"] { 
-    background: #fff1f2; 
-    color: #be123c; 
-    border-color: #fecdd3; 
+QWidget#studentHubPage QPushButton[role="danger"] {
+    background: #fff1f2;
+    color: #be123c;
+    border-color: #fecdd3;
 }
 
-QWidget#studentHubPage QPushButton:disabled { 
-    background: #f1f5f9; 
-    color: #94a3b8; 
-    border-color: #e2e8f0; 
+QWidget#studentHubPage QPushButton:disabled {
+    background: #f1f5f9;
+    color: #94a3b8;
+    border-color: #e2e8f0;
 }
 
-QTableWidget#studentHubTable { 
-    color: #172554; 
-    background: white; 
-    alternate-background-color: white; 
-    border: 1px solid #e0e6f2; 
-    border-radius: 7px; 
-    gridline-color: transparent; 
-    selection-background-color: #e9e7ff; 
-    selection-color: #172554; 
+QTableWidget#studentHubTable {
+    color: #172554;
+    background: white;
+    alternate-background-color: white;
+    border: 1px solid #e0e6f2;
+    border-radius: 7px;
+    gridline-color: transparent;
+    selection-background-color: #e9e7ff;
+    selection-color: #172554;
 }
 
-QTableWidget#studentHubTable QHeaderView::section { 
-    background: #f2f4fb; 
-    color: #43517a; 
-    border: none; 
-    border-bottom: 1px solid #e0e6f2; 
-    padding: 8px; 
-    font-weight: 600; 
+QTableWidget#studentHubTable QHeaderView::section {
+    background: #f2f4fb;
+    color: #43517a;
+    border: none;
+    border-bottom: 1px solid #e0e6f2;
+    padding: 8px;
+    font-weight: 600;
 }
 
-QTableWidget#studentHubTable QLineEdit { 
-    color: #172554; 
-    background: white; 
-    border: 1px solid #635bcb; 
+QTableWidget#studentHubTable QLineEdit {
+    color: #172554;
+    background: white;
+    border: 1px solid #635bcb;
 }
 
 

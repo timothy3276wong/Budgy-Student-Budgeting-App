@@ -1,0 +1,73 @@
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found SQLite3: /usr/include (found version "3.45.1")
+-- Found asio: /usr/include
+-- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found version "3.0.13")
+-- Found Python3: /usr/bin/python3 (found version "3.12.3") found components: Interpreter
+-- Configuring done (1.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: /opt/budgy-management/releases/20261116-team-pages/build
+[  3%] Building CXX object CMakeFiles/budgy_sqlite.dir/src/database/SqliteConnection.cpp.o
+[  7%] Building CXX object CMakeFiles/budgy_sqlite.dir/src/database/Transaction.cpp.o
+[ 10%] Building CXX object CMakeFiles/budgy_sqlite.dir/src/database/TransactionRepository.cpp.o
+[ 14%] Linking CXX static library libbudgy_sqlite.a
+[ 14%] Built target budgy_sqlite
+[ 17%] Building CXX object CMakeFiles/budgy_team_repositories.dir/src/Database.cpp.o
+[ 21%] Building CXX object CMakeFiles/budgy_team_repositories.dir/src/TransactionRepository.cpp.o
+[ 25%] Building CXX object CMakeFiles/budgy_team_repositories.dir/src/CategoryRepository.cpp.o
+[ 28%] Linking CXX static library libbudgy_team_repositories.a
+[ 28%] Built target budgy_team_repositories
+[ 32%] Building CXX object CMakeFiles/budgy_goal_rules.dir/src/Goals.cpp.o
+[ 35%] Linking CXX static library libbudgy_goal_rules.a
+[ 35%] Built target budgy_goal_rules
+[ 39%] Building CXX object CMakeFiles/budgy_backend.dir/src/main.cpp.o
+[ 42%] Linking CXX executable budgy_backend
+[ 42%] Built target budgy_backend
+[ 46%] Building CXX object CMakeFiles/budgy_db_init.dir/src/database/InitializeDatabase.cpp.o
+[ 50%] Linking CXX executable budgy_db_init
+[ 50%] Built target budgy_db_init
+[ 53%] Building CXX object CMakeFiles/budgy_repository_demo.dir/examples/RepositoryDemo.cpp.o
+[ 57%] Linking CXX executable budgy_repository_demo
+[ 57%] Built target budgy_repository_demo
+[ 60%] Building CXX object CMakeFiles/transaction_validation_test.dir/tests/transaction_validation_test.cpp.o
+[ 64%] Linking CXX executable transaction_validation_test
+[ 64%] Built target transaction_validation_test
+[ 67%] Building CXX object CMakeFiles/transaction_repository_test.dir/tests/transaction_repository_test.cpp.o
+[ 71%] Linking CXX executable transaction_repository_test
+[ 71%] Built target transaction_repository_test
+[ 75%] Building CXX object CMakeFiles/sqlite_connection_test.dir/tests/sqlite_connection_test.cpp.o
+[ 78%] Linking CXX executable sqlite_connection_test
+[ 78%] Built target sqlite_connection_test
+[ 82%] Building CXX object CMakeFiles/team_repository_test.dir/tests/team_repository_test.cpp.o
+[ 85%] Linking CXX executable team_repository_test
+[ 85%] Built target team_repository_test
+[ 89%] Building CXX object CMakeFiles/goal_rules_test.dir/tests/goal_rules_test.cpp.o
+[ 92%] Linking CXX executable goal_rules_test
+[ 92%] Built target goal_rules_test
+[ 96%] Building CXX object CMakeFiles/budgy_management.dir/server/ManagementServer.cpp.o
+[100%] Linking CXX executable budgy_management
+[100%] Built target budgy_management
+Internal ctest changing into directory: /opt/budgy-management/releases/20261116-team-pages/build
+Test project /opt/budgy-management/releases/20261116-team-pages/build
+    Start 1: transaction_validation
+1/7 Test #1: transaction_validation ...........   Passed    0.00 sec
+    Start 2: transaction_repository
+2/7 Test #2: transaction_repository ...........   Passed    1.04 sec
+    Start 3: sqlite_connection
+3/7 Test #3: sqlite_connection ................   Passed    0.01 sec
+    Start 4: team_repository
+4/7 Test #4: team_repository ..................   Passed    0.03 sec
+    Start 5: goal_rules
+5/7 Test #5: goal_rules .......................   Passed    0.00 sec
+    Start 6: database_deployment
+6/7 Test #6: database_deployment ..............   Passed    0.09 sec
+    Start 7: management_http
+7/7 Test #7: management_http ..................   Passed    9.74 sec
+
+100% tests passed, 0 tests failed out of 7
+
+Total Test time (real) =  10.92 sec

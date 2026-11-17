@@ -1,3 +1,4 @@
+#include "../network/ApiClient.h"
 
 #include "Login.h"
 #include "../components/AuthCard.h"
@@ -23,7 +24,7 @@ Login::Login(QWidget *parent)
     title->setObjectName("authTitle");
     cardLayout->addWidget(title);
 
-    QLabel *subtitle = new QLabel("Budgeting for students");
+    QLabel *subtitle = new QLabel("Sprint integration · C++ backend");
     cardLayout->addWidget(subtitle);
 
     cardLayout->addSpacing(16);
@@ -41,6 +42,7 @@ Login::Login(QWidget *parent)
     cardLayout->addWidget(usernameLabel);
 
     usernameInput = new QLineEdit();
+    usernameInput->setObjectName("loginUsername");
     usernameInput->setPlaceholderText("Enter your username");
     usernameInput->setFocusPolicy(Qt::StrongFocus);
     cardLayout->addWidget(usernameInput);
@@ -51,6 +53,7 @@ Login::Login(QWidget *parent)
     cardLayout->addWidget(passwordLabel);
 
     passwordInput = new QLineEdit();
+    passwordInput->setObjectName("loginPassword");
     passwordInput->setPlaceholderText("Enter your password");
     passwordInput->setEchoMode(QLineEdit::Password);
     passwordInput->setFocusPolicy(Qt::StrongFocus);
@@ -102,10 +105,12 @@ void Login::handleLogin()
         return;
     }
 
-    // TODO: BACKEND INTEGRATION
-    // Authenticate username and password using the C++ backend.
-    // On success, emit loginSuccessful().
-
-    errorLabel->setText("Login is not available yet.");
-    errorLabel->show();
+    loginButton->setEnabled(false);
+    errorLabel->setText("Signing in…");errorLabel->show();
+    ApiClient::instance()->login(username,password,this,[this](const QJsonValue&,const QString& error) {
+        loginButton->setEnabled(true);
+        passwordInput->clear();
+        if(!error.isEmpty()) {errorLabel->setText(error);errorLabel->show();return;}
+        errorLabel->hide();emit loginSuccessful();
+    });
 }

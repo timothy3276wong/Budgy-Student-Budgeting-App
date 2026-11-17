@@ -1,0 +1,106 @@
+{
+  "retrieved_date": "2026-11-10",
+  "method": "authenticated GitLab branch source ZIP downloads; no Git history imported",
+  "branches": [
+    {
+      "branch": "main",
+      "head_observed_on_gitlab": "c2915fed2595ffbe4c2116eae651585c725b81bf",
+      "archive_sha256": "6b1cac1247462ade643af56882574733e12926d9d839b1e51b6e969358f894eb",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "yash",
+      "head_observed_on_gitlab": "cbdddcb5bda94baa1454c0bc022e74dd99a36c1e",
+      "archive_sha256": "6e4b9edff15bf99ebc65d4e33f48227d63dd49b198af85dfb5fc511c549fc4fb",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "sprint/qt-auth-breun",
+      "head_observed_on_gitlab": "c5e1adf254c554d0451d67a4a55ff3a051946976",
+      "archive_sha256": "a7a8218ac232cae77cb7b41fb43c1a53b89c661cd3974a833402c9580166c3db",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "tokensystem-ep",
+      "head_observed_on_gitlab": "cb9c951657c6ff72ad3f47577fc2098aa36eae9c",
+      "archive_sha256": "c32badc7b6c32ba9a50806823d26d2e78a372cb4b13e2d45aaa0aa49b24da19e",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "Megan_Goals_Backend",
+      "head_observed_on_gitlab": "b91d569c754192eb71b1769128661a08e191c871",
+      "archive_sha256": "fd3b1a0a9ed55fdb46edf58c09e8312ad4c7e15a222af45eed9163d1f1922863",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "dashboard_frontend",
+      "head_observed_on_gitlab": "9b20c3b3e5e96dacfc7d2d6561c253dcaac2816c",
+      "archive_sha256": "50a46b551fc398bd69607908afa4b607d267aff8522df622ff0957d8835cc3bf",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "backend/server-db-breun",
+      "head_observed_on_gitlab": "b22b1aa3c8b65f92389f8516e170fed1a1640dfa",
+      "archive_sha256": "fc430ff16d65d43f79f047e64616fe67a788f6d27ec734c29958b032e456879e",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "QT_Frontend_Setup",
+      "head_observed_on_gitlab": "bd6141bcc25d9ecd148b38f977f897656195bdc8",
+      "archive_sha256": "8d87bdd8afba30631e497bb22c4f9a5d5c3653f1bfbc9029c4d710d90f686cba",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "Frontend_Authentication_Pages",
+      "head_observed_on_gitlab": "7b7125fd23de935eca0b793968069993eb950b50",
+      "archive_sha256": "b368f628bdd3845384fe6cebb2b3b25729acaccda060d6eb475b9570e4899262",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "Frontend_CSS_Reorganization",
+      "head_observed_on_gitlab": "866bc32d33bfc6b375a689c20e3d5c0f7e99d455",
+      "archive_sha256": "5cac8cd575da42aa912def2237d65aca4813d71350d49c2ed66ed1c89789617a",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "budget-goals",
+      "head_observed_on_gitlab": "892c6802c54a1c3a7e8bde89f2e656a3c4463bb9",
+      "archive_sha256": "3556c4631428a542cd46e352aaa349951cb2efc3f155be597699209579b3bd7e",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "backend-password-ep",
+      "head_observed_on_gitlab": "0f9fc5f968d675204cf2daeb71335e7fde7609cf",
+      "archive_sha256": "561b771bb68925620bf33cfbdad42762f54237c0dc73bc00c377b28b8346a489",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "Raman_Front",
+      "head_observed_on_gitlab": "b10e4dc57142fe4dcf6ceac5d247b3f78d49605a",
+      "archive_sha256": "a25067db2ff1adb9d34efa3552c283ff9e187ed642a1a1b76d49d0c93c54d99f",
+      "archive_commit_verified": true
+    },
+    {
+      "branch": "Frontend_Directory_Set_Up",
+      "head_observed_on_gitlab": "ef2e68b5c99274eca1f69879981998bbf4ef6c90",
+      "archive_sha256": "3d082d9fe340d46ec9ca20bb0b1b55ceabea953683135874f8507467a8b61afe",
+      "archive_commit_verified": true
+    }
+  ],
+  "additional_adaptations": [
+    {
+      "date": "2026-11-16",
+      "method": "git fetch origin; extract existing team source then adapt; no merge into main",
+      "source_branch": "main",
+      "source_commit": "7af8a2812485c6ad1b46f909203de0da8d296594",
+      "files": [
+        "frontend-qt/Budgy/pages/StudentHub.h",
+        "frontend-qt/Budgy/pages/StudentHub.cpp",
+        "frontend-qt/Budgy/styles/StudentHub.qss",
+        "frontend-qt/Budgy/pages/FriendsDebt.h",
+        "frontend-qt/Budgy/pages/FriendsDebt.cpp",
+        "frontend-qt/Budgy/components/QtIncludes.h"
+      ]
+    }
+  ]
+}

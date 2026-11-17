@@ -1,9 +1,10 @@
-// Repository tests. Each test uses a fresh in-memory database (":memory:"),
-// so no server, no HTTP and no budgy.db file are involved.
+// Original teammate repository scenarios, adapted to explicit account ownership.
+// Each test uses a disposable migrated database; no application database is touched.
 //
 // Run: ctest --test-dir backend/build -C Debug --output-on-failure
 
 #include "budgy/Database.h"
+#include "SqliteTestDatabase.hpp"
 #include "budgy/CategoryRepository.h"
 #include "budgy/TransactionRepository.h"
 #include <iostream>
@@ -11,6 +12,12 @@
 using namespace budgy;
 
 static int failures = 0;
+static void prepare(SqliteTestDatabase& fixture){
+    fixture.migrate("001_transactions.sql");fixture.migrate("002_transaction_owners.sql");
+    fixture.execute("CREATE TABLE finance_category_owners(category_id INTEGER PRIMARY KEY,username TEXT NOT NULL);"
+                    "INSERT INTO categories VALUES(1,'Income'),(2,'Expenses'),(3,'Student Fees'),(4,'Groceries'),(5,'Housing');"
+                    "INSERT INTO finance_category_owners SELECT id,'test-user' FROM categories;");
+}
 
 #define CHECK(cond)                                                              \
     do {                                                                         \
@@ -21,8 +28,8 @@ static int failures = 0;
     } while (0)
 
 static void defaultCategoriesExist() {
-    Database db(":memory:");
-    CategoryRepository categories(db);
+    SqliteTestDatabase fixture;prepare(fixture);Database db(fixture.path());
+    CategoryRepository categories(db,"test-user");
     auto list = categories.listAll();
     CHECK(list.size() == 5);
     CHECK(list[0].id == 1 && list[0].name == "Income");
@@ -30,8 +37,8 @@ static void defaultCategoriesExist() {
 }
 
 static void addAndList() {
-    Database db(":memory:");
-    TransactionRepository repo(db);
+    SqliteTestDatabase fixture;prepare(fixture);Database db(fixture.path());
+    TransactionRepository repo(db,"test-user");
 
     int64_t id = repo.add({"Metro", -6500, "2026-09-24", 4});
     CHECK(id == 1);
@@ -45,8 +52,8 @@ static void addAndList() {
 }
 
 static void categoryIsOptional() {
-    Database db(":memory:");
-    TransactionRepository repo(db);
+    SqliteTestDatabase fixture;prepare(fixture);Database db(fixture.path());
+    TransactionRepository repo(db,"test-user");
     repo.add({"Old import", -1999, "2026-09-30", std::nullopt});
 
     auto list = repo.listAll();
@@ -56,12 +63,12 @@ static void categoryIsOptional() {
 }
 
 static void unknownCategoryIsRejected() {
-    Database db(":memory:");
-    TransactionRepository repo(db);
+    SqliteTestDatabase fixture;prepare(fixture);Database db(fixture.path());
+    TransactionRepository repo(db,"test-user");
     bool threw = false;
     try {
         repo.add({"x", 100, "2026-09-01", 99});
-    } catch (const QueryError&) {
+    } catch (const std::invalid_argument&) {
         threw = true;
     }
     CHECK(threw);
@@ -69,8 +76,8 @@ static void unknownCategoryIsRejected() {
 }
 
 static void newestFirst() {
-    Database db(":memory:");
-    TransactionRepository repo(db);
+    SqliteTestDatabase fixture;prepare(fixture);Database db(fixture.path());
+    TransactionRepository repo(db,"test-user");
     repo.add({"older",       100, "2026-09-01", std::nullopt});
     repo.add({"newer",       100, "2026-09-10", std::nullopt});
     repo.add({"same day, 2", 100, "2026-09-10", std::nullopt});
@@ -83,8 +90,8 @@ static void newestFirst() {
 }
 
 static void setCategory() {
-    Database db(":memory:");
-    TransactionRepository repo(db);
+    SqliteTestDatabase fixture;prepare(fixture);Database db(fixture.path());
+    TransactionRepository repo(db,"test-user");
     int64_t id = repo.add({"Metro", -6500, "2026-09-24", std::nullopt});
 
     CHECK(repo.setCategory(id, 5));
@@ -96,7 +103,7 @@ static void setCategory() {
     CHECK(!repo.setCategory(999, 1));                   // no such transaction
 
     bool threw = false;
-    try { repo.setCategory(id, 99); } catch (const QueryError&) { threw = true; }
+    try { repo.setCategory(id, 99); } catch (const std::invalid_argument&) { threw = true; }
     CHECK(threw);                                       // no such category
 }
 

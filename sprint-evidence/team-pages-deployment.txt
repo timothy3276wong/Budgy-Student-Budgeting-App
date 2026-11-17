@@ -1,0 +1,5 @@
+Consistent backup: /var/lib/budgy-debug/pre-team-pages-20261116.db
+Preflight migration preserved existing rows; new tables ready.
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+Activated: /opt/budgy-management/releases/20261116-team-pages

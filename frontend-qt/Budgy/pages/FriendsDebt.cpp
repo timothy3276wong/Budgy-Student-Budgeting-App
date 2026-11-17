@@ -1,17 +1,16 @@
 #include "FriendsDebt.h"
+#include "../network/ApiClient.h"
+#include <cmath>
 
 #include "../components/QtIncludes.h"
 
 #include <QDateTime>
-#include <QDir>
-#include <QFile>
 #include <QFrame>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
 #include <QMessageBox>
-#include <QStandardPaths>
 #include <QStyle>
 #include <algorithm>
 
@@ -52,7 +51,7 @@ AddDebtModal::AddDebtModal(QWidget *parent) : QDialog(parent) {
     };
 
     // the friend name box
-    friendInput = new QLineEdit();
+    friendInput = new QLineEdit();friendInput->setProperty("debtInput","friend");friendInput->setMaxLength(120);
     friendInput->setPlaceholderText("e.g. Alex");   // grey hint text that disappears when you type
 
     // the dropdown that picks who owes who
@@ -60,7 +59,7 @@ AddDebtModal::AddDebtModal(QWidget *parent) : QDialog(parent) {
     directionSelect->addItems({"They owe me", "I owe them"});   // index 0 = they owe me
 
     // the amount box
-    amountInput = new QLineEdit();
+    amountInput = new QLineEdit();amountInput->setProperty("debtInput","amount");
     amountInput->setPlaceholderText("0.00");
 
     // the date picker, starts on today's date
@@ -131,12 +130,14 @@ void AddDebtModal::handleSubmit() {
     double amount = amountInput->text().toDouble(&ok);
 
     // reject letters, zero and negative numbers
-    if (!ok || amount <= 0.0) {
-        errorLabel->setText("Please enter an amount greater than 0.");
+    if (!ok || !std::isfinite(amount) || amount <= 0.0 || amount > 9999999999.99) {
+        errorLabel->setText("Enter a finite amount between $0.01 and $9,999,999,999.99.");
         errorLabel->show();
         return;
     }
 
+    if(qRound64(amount*100)==0){errorLabel->setText("Minimum amount is $0.01.");errorLabel->show();return;}
+    if(noteInput->toPlainText().toUtf8().size()>1000){errorLabel->setText("Note is too long (maximum 1000 UTF-8 bytes).");errorLabel->show();return;}
     bool theyOweMe = (directionSelect->currentIndex() == 0);
 
 
@@ -158,66 +159,49 @@ FriendsDebt::FriendsDebt(QWidget *parent)
     : QWidget(parent)
 {
     setObjectName("friendsDebtPage");
-    loadFromDisk();
     setupUi();
     applyStyles();
     refreshUI();
+    setBusy(true);
+    connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this]{
+        ++epoch;entries.clear();currentPage=1;currentSearch.clear();currentFilter="All";searchInput->clear();refreshUI();
+        backendStatus->setText("Signed out");setBusy(true);reloadButton->setEnabled(true);
+        if(ApiClient::instance()->authenticated())reloadFromServer();
+    });
 }
 
 
-// saving entries after closing below
-
-// this figures out where the save file is (and makes the folder if it doesn't exist yet)
-QString FriendsDebt::storagePath() const {
-    QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);   // the folder Windows gives this app for its data
-    QDir().mkpath(dir);
-    return dir + "/friend_debts.json";
+void FriendsDebt::setBusy(bool value){
+    busy=value;
+    if(auto* button=findChild<QPushButton*>("dbAddBtn"))button->setEnabled(!value && ApiClient::instance()->authenticated());
+    for(auto* button:findChildren<QPushButton*>("dbDelBtn"))button->setEnabled(!value);
+    reloadButton->setEnabled(!value);
 }
-
-// this reads the save file and puts the saved entries back into the list when the app opens
-void FriendsDebt::loadFromDisk() {
-
-    QFile file(storagePath());
-    if (!file.open(QIODevice::ReadOnly)) return;   // no file yet (first time opening the app), so start empty
-
-    // go through the saved list one entry at a time and rebuild each one
-    for (const QJsonValue &v : QJsonDocument::fromJson(file.readAll()).array()) {
-
-        QJsonObject o = v.toObject();
-        DebtEntry e;
-        e.id = static_cast<qint64>(o["id"].toDouble());
-        e.friendName = o["friend"].toString();
-        e.note = o["note"].toString();
-        e.date = QDate::fromString(o["date"].toString(), Qt::ISODate);
-        e.amount = o["amount"].toDouble();
-        entries.append(e);
-    }
+void FriendsDebt::reloadFromServer(){
+    if(!ApiClient::instance()->authenticated())return;
+    ++epoch;setBusy(true);entries.clear();refreshUI();backendStatus->setText("Loading debts...");loadPage(0,epoch);
 }
-
-// this writes the whole list into the save file (runs after every add and delete)
-void FriendsDebt::saveToDisk() const {
-    QJsonArray arr;
-    for (const DebtEntry &e : entries) {
-        QJsonObject o;
-        o["id"] = static_cast<double>(e.id);
-        o["friend"] = e.friendName;
-        o["note"] = e.note;
-        o["date"] = e.date.toString(Qt::ISODate);
-        o["amount"] = e.amount;
-        arr.append(o);
-    }
-
-    QFile file(storagePath());
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return;   // Truncate = erase the old file contents first
-    file.write(QJsonDocument(arr).toJson());
+void FriendsDebt::loadPage(int offset,unsigned requestEpoch){
+    ApiClient::instance()->listDebts(100,offset,this,[this,offset,requestEpoch](const QJsonValue& value,const QString& error){
+        if(requestEpoch!=epoch)return;
+        if(!error.isEmpty()){entries.clear();refreshUI();setBusy(true);reloadButton->setEnabled(true);backendStatus->setText(error);return;}
+        const auto rows=value.toArray();
+        for(const auto& value:rows){auto row=value.toObject();entries.append({row["id"].toInteger(),row["friend"].toString(),row["note"].toString(),QDate::fromString(row["date"].toString(),Qt::ISODate),row["amount_cents"].toInteger()/100.0});}
+        if(rows.size()==100){loadPage(offset+100,requestEpoch);return;}
+        refreshUI();setBusy(false);backendStatus->setText("Saved on server");
+    });
 }
-
 
 // this builds the whole screen once: search bar, filter buttons, table, and page buttons
 void FriendsDebt::setupUi() {
     QVBoxLayout *pageLayout = new QVBoxLayout(this);   // the main layout: stacks everything top to bottom
     pageLayout->setContentsMargins(24, 24, 24, 24);
     pageLayout->setSpacing(24);
+    auto* statusRow=new QHBoxLayout;
+    backendStatus=new QLabel("Sign in to load debts",this);backendStatus->setObjectName("debtBackendStatus");backendStatus->setTextFormat(Qt::PlainText);backendStatus->setWordWrap(true);
+    reloadButton=new QPushButton("Reload",this);reloadButton->setObjectName("debtReloadButton");
+    statusRow->addWidget(backendStatus,1);statusRow->addWidget(reloadButton);pageLayout->addLayout(statusRow);
+    connect(reloadButton,&QPushButton::clicked,this,&FriendsDebt::reloadFromServer);
 
     // Toolbar
     // the search bar is a rounded box with a text field inside it
@@ -408,11 +392,12 @@ void FriendsDebt::refreshUI() {
         const DebtEntry &e = filtered[i];
 
         QLabel *friendLbl = new QLabel(e.friendName);
+        friendLbl->setTextFormat(Qt::PlainText);
         friendLbl->setObjectName("dbFriend");
 
         QLabel *noteLbl = new QLabel(e.note.isEmpty() ? "-" : e.note);
         noteLbl->setObjectName("dbNote");
-        noteLbl->setWordWrap(true);
+        noteLbl->setWordWrap(true);noteLbl->setTextFormat(Qt::PlainText);
 
         QLabel *dateLbl = new QLabel(US.toString(e.date, "MMM d, yyyy"));
         dateLbl->setObjectName("dbDate");
@@ -429,12 +414,15 @@ void FriendsDebt::refreshUI() {
         delBtn->setToolTip("Delete entry");
 
         // when ✕ is clicked: ask "are you sure?", and if yes, remove that entry (found by its id), save, and redraw
-        connect(delBtn, &QPushButton::clicked, this, [this, id = e.id, who = e.friendName]() {
+        connect(delBtn, &QPushButton::clicked, this, [this, id = e.id, who = e.friendName, actionEpoch=epoch]() {
             if (QMessageBox::question(this, "Delete entry", QString("Delete this entry for %1?").arg(who))
-                != QMessageBox::Yes) return;
-            entries.removeIf([id](const DebtEntry &x) { return x.id == id; });
-            saveToDisk();
-            refreshUI();
+                != QMessageBox::Yes || actionEpoch!=epoch) return;
+            if(busy || !ApiClient::instance()->authenticated())return;
+            setBusy(true);backendStatus->setText("Deleting...");
+            ApiClient::instance()->deleteDebt(id,this,[this](const QJsonValue&,const QString& error){
+                if(!error.isEmpty()){backendStatus->setText(error+" Reload before retrying.");reloadButton->setEnabled(true);return;}
+                reloadFromServer();
+            });
         });
 
         // put all the pieces into one horizontal row
@@ -475,15 +463,16 @@ void FriendsDebt::onFilterClicked(const QString &filter) {
 
 // this opens the Add Entry popup, and if you press Add, saves the new entry and redraws the table
 void FriendsDebt::onOpenAddModal() {
-    AddDebtModal modal(this);
-    modal.setStyleSheet(styleSheet());
-    if (modal.exec() != QDialog::Accepted) return;
-
-    entries.prepend(modal.getNewEntry());   // prepend = add to the front of the list
-    currentFilter = "All";
-    currentPage = 1;
-    saveToDisk();
-    refreshUI();
+    if(busy || !ApiClient::instance()->authenticated())return;
+    const auto actionEpoch=epoch;
+    AddDebtModal modal(this);modal.setStyleSheet(styleSheet());
+    if(modal.exec()!=QDialog::Accepted || actionEpoch!=epoch)return;
+    const auto row=modal.getNewEntry();
+    setBusy(true);backendStatus->setText("Saving...");
+    ApiClient::instance()->createDebt({row.friendName,row.note,row.date,qRound64(row.amount*100)},this,[this](const QJsonValue&,const QString& error){
+        if(!error.isEmpty()){backendStatus->setText(error+" Reload before retrying.");reloadButton->setEnabled(true);return;}
+        currentFilter="All";currentPage=1;reloadFromServer();
+    });
 }
 
 // this goes back one page

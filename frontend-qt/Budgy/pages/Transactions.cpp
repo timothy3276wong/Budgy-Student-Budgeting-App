@@ -1,4 +1,5 @@
 #include "Transactions.h"
+#include "../network/ApiClient.h"
 #include "../components/QtIncludes.h"
 
 #include <QDateTime>
@@ -9,19 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
-// Transaction categories and filters
-static const QStringList CATEGORIES = {
-    "Income", "Expenses", "Student Fees", "Groceries", "Housing"
-};
-
-static const QStringList FILTERS = {
-    "All", "Income", "Expenses", "Student Fees", "Groceries", "Housing"
-};
-
-
-
-
-AddTransactionModal::AddTransactionModal(QWidget *parent) : QDialog(parent) {
+AddTransactionModal::AddTransactionModal(const QJsonArray& categories, QWidget *parent) : QDialog(parent) {
     setWindowTitle("Add Transaction");
     setModal(true);
     setFixedWidth(440);
@@ -42,7 +31,7 @@ AddTransactionModal::AddTransactionModal(QWidget *parent) : QDialog(parent) {
     nameLbl->setObjectName("modalLabel");
     nameInput = new QLineEdit();
     nameInput->setPlaceholderText("e.g. Metro");
-    nameInput->setObjectName("modalInput");
+    nameInput->setObjectName("modalInput");nameInput->setProperty("transactionInput","name");nameInput->setMaxLength(200);
     nameBox->addWidget(nameLbl);
     nameBox->addWidget(nameInput);
     mainLayout->addLayout(nameBox);
@@ -68,7 +57,7 @@ AddTransactionModal::AddTransactionModal(QWidget *parent) : QDialog(parent) {
     amountLbl->setObjectName("modalLabel");
     amountInput = new QLineEdit();
     amountInput->setPlaceholderText("0.00");
-    amountInput->setObjectName("modalInput");
+    amountInput->setObjectName("modalInput");amountInput->setProperty("transactionInput","amount");
     amountBox->addWidget(amountLbl);
     amountBox->addWidget(amountInput);
 
@@ -85,8 +74,9 @@ AddTransactionModal::AddTransactionModal(QWidget *parent) : QDialog(parent) {
     QLabel *catLbl = new QLabel("Category");
     catLbl->setObjectName("modalLabel");
     categorySelect = new QComboBox();
-    categorySelect->addItems(CATEGORIES);
-    categorySelect->setCurrentText("Groceries");
+    categorySelect->addItem("Uncategorized",QVariant());
+    for(const auto& value:categories){auto row=value.toObject();categorySelect->addItem(row["name"].toString(),row["id"].toInteger());}
+    categorySelect->setProperty("transactionInput","category");
     categorySelect->setObjectName("modalInput");
     catBox->addWidget(catLbl);
     catBox->addWidget(categorySelect);
@@ -144,15 +134,15 @@ void AddTransactionModal::handleSubmit() {
 
     bool ok = false;
     double val = amountInput->text().toDouble(&ok);
-    if (!ok || val <= 0.0) {
-        errorLabel->setText("Please enter an amount greater than 0.");
+    if (!ok || !std::isfinite(val) || val <= 0.0 || val>9999999999.99 || qRound64(val*100)==0) {
+        errorLabel->setText("Enter an amount between $0.01 and $9,999,999,999.99.");
         errorLabel->show();
         return;
     }
 
     // Income is positive; purchases are negative
     bool isIncome = (typeSelect->currentData().toString() == "income");
-    createdTx.id = QDateTime::currentMSecsSinceEpoch();
+    createdTx.id = 0;
     createdTx.name = trimmedName;
     createdTx.category = categorySelect->currentText();
     createdTx.date = dateInput->date();
@@ -171,31 +161,16 @@ Transaction AddTransactionModal::getNewTransaction() const {
 // Create Transactions page
 Transactions::Transactions(QWidget *parent) : QWidget(parent) {
     setObjectName("txPage");
-    seedInitialTransactions();
     setupUi();
     applyStyles();
     refreshUI();
-}
-
-// Hardcode examples
-void Transactions::seedInitialTransactions() {
-    transactions = {
-        {1,  "Metro",                 "Groceries",    QDate(2026, 9, 24), -65.00},
-        {2,  "Kingston Landlords",    "Housing",      QDate(2026, 9, 23), -700.00},
-        {3,  "Stages",                "Expenses",     QDate(2026, 9, 15), -15.00},
-        {4,  "McDonald's (Job)",      "Income",       QDate(2026, 9, 6),   125.00},
-        {5,  "Queen's Tuition",       "Student Fees", QDate(2026, 9, 5),  -3200.00},
-        {6,  "Food Basics",           "Groceries",    QDate(2026, 9, 4),  -48.35},
-        {7,  "OSAP Disbursement",     "Income",       QDate(2026, 9, 2),   2800.00},
-        {8,  "Campus Bookstore",      "Student Fees", QDate(2026, 9, 1),  -182.40},
-        {9,  "Utilities Kingston",    "Housing",      QDate(2026, 8, 30), -86.12},
-        {10, "Spotify",               "Expenses",     QDate(2026, 8, 28), -6.99},
-        {11, "No Frills",             "Groceries",    QDate(2026, 8, 26), -52.80},
-        {12, "McDonald's (Job)",      "Income",       QDate(2026, 8, 23),  140.00},
-        {13, "Kingston Transit",      "Expenses",     QDate(2026, 8, 20), -26.00},
-        {14, "Student Activity Fee",  "Student Fees", QDate(2026, 8, 18), -95.00},
-        {15, "Kingston Landlords",    "Housing",      QDate(2026, 8, 15), -700.00}
-    };
+    setBusy(true);
+    connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this]{
+        ++epoch;++rowsRequest;++categoriesRequest;transactions.clear();categoryOptions={};currentPage=1;currentFilter="All";currentSearch.clear();searchInput->clear();
+        rebuildFilters();refreshUI();setBusy(true);backendStatus->setText("Signed out");
+        if(ApiClient::instance()->authenticated()){loadCategories();reloadFromServer();}
+    });
+    connect(ApiClient::instance(),&ApiClient::dataChanged,this,[this]{if(ApiClient::instance()->authenticated()){loadCategories();reloadFromServer();}});
 }
 
 // transactio interface
@@ -203,6 +178,11 @@ void Transactions::setupUi() {
     QVBoxLayout *pageLayout = new QVBoxLayout(this);
     pageLayout->setContentsMargins(24, 24, 24, 24);
     pageLayout->setSpacing(28);
+    auto* serverRow=new QHBoxLayout;
+    backendStatus=new QLabel("Sign in to load transactions",this);backendStatus->setObjectName("backendStatus");backendStatus->setTextFormat(Qt::PlainText);backendStatus->setWordWrap(true);
+    auto* reload=new QPushButton("Reload",this);reload->setObjectName("txReloadButton");
+    serverRow->addWidget(backendStatus,1);serverRow->addWidget(reload);pageLayout->addLayout(serverRow);
+    connect(reload,&QPushButton::clicked,this,[this]{loadCategories();reloadFromServer();});
 
     // tolobar
     QHBoxLayout *toolbarLayout = new QHBoxLayout();
@@ -232,18 +212,7 @@ void Transactions::setupUi() {
     // filter
     filterLayout = new QHBoxLayout();
     filterLayout->setSpacing(22);
-    for (const QString &f : FILTERS) {
-        QPushButton *chip = new QPushButton(f);
-        chip->setObjectName("txChip");
-        chip->setProperty("active", f == currentFilter);
-        chip->setCursor(Qt::PointingHandCursor);
-        connect(chip, &QPushButton::clicked, this, [this, f]() {
-            onFilterClicked(f);
-        });
-        filterButtons.append(chip);
-        filterLayout->addWidget(chip);
-    }
-    filterLayout->addStretch();
+    rebuildFilters();
     pageLayout->addLayout(filterLayout);
 
     //Transactions card and table
@@ -355,7 +324,7 @@ void Transactions::refreshUI() {
     QLayoutItem *child;
     while ((child = rowsContainerLayout->takeAt(0)) != nullptr) {
         if (child->widget()) {
-            child->widget()->deleteLater();
+            child->widget()->hide();child->widget()->deleteLater();
         }
         delete child;
     }
@@ -386,7 +355,7 @@ void Transactions::refreshUI() {
 
             // Transaction name
             QLabel *nameLbl = new QLabel(t.name);
-            nameLbl->setObjectName("txName");
+            nameLbl->setObjectName("txName");nameLbl->setTextFormat(Qt::PlainText);nameLbl->setProperty("transactionId",t.id);
 
             // Editable category dropdown
             QWidget *catHolder = new QWidget();
@@ -394,8 +363,10 @@ void Transactions::refreshUI() {
             catLayout->setContentsMargins(0, 0, 0, 0);
 
             QComboBox *catCombo = new QComboBox();
-            catCombo->addItems(CATEGORIES);
-            catCombo->setCurrentText(t.category);
+            catCombo->addItem("Uncategorized",QVariant());
+            for(const auto& value:categoryOptions){auto row=value.toObject();catCombo->addItem(row["name"].toString(),row["id"].toInteger());}
+            catCombo->setCurrentText(t.category.isEmpty()?"Uncategorized":t.category);
+            catCombo->setProperty("transactionId",t.id);catCombo->setEnabled(!busy);
             catCombo->setCursor(Qt::PointingHandCursor);
             QString catColor = getCategoryColor(t.category);
             catCombo->setStyleSheet(QString(
@@ -408,17 +379,15 @@ void Transactions::refreshUI() {
                                         ).arg(catColor));
 
             qint64 txId = t.id;
-            connect(catCombo, &QComboBox::currentTextChanged, this, [this, txId](const QString &newCat) {
-                for (Transaction &item : transactions) {
-                    if (item.id == txId) {
-                        item.category = newCat;
-                        break;
-                    }
-                }
-
-
-
-                refreshUI();
+            connect(catCombo,&QComboBox::activated,this,[this,txId,catCombo](int index){
+                if(busy || !ApiClient::instance()->authenticated())return;
+                const auto selected=catCombo->itemData(index);
+                setBusy(true);backendStatus->setText("Saving category...");
+                ApiClient::instance()->changeTransactionCategory(txId,selected.isValid()?std::optional<qint64>(selected.toLongLong()):std::nullopt,this,
+                    [this](const QJsonValue&,const QString& error){
+                        if(!error.isEmpty()){backendStatus->setText(error+" Reload before retrying.");return;}
+                        reloadFromServer();
+                    });
             });
             catLayout->addWidget(catCombo);
             catLayout->addStretch();
@@ -484,17 +453,17 @@ void Transactions::onFilterClicked(const QString &category) {
 
 // Opens the Add Transaction popup
 void Transactions::onOpenAddModal() {
-    AddTransactionModal modal(this);
-    modal.setStyleSheet(this->styleSheet());
-    if (modal.exec() == QDialog::Accepted) {
-        transactions.prepend(modal.getNewTransaction());
-
-        // TIMOTHY : BACKEND
-
-        currentFilter = "All";
-        currentPage = 1;
-        refreshUI();
-    }
+    if(busy || !ApiClient::instance()->authenticated())return;
+    const auto actionEpoch=epoch;
+    AddTransactionModal modal(categoryOptions,this);modal.setStyleSheet(styleSheet());
+    if(modal.exec()!=QDialog::Accepted || actionEpoch!=epoch)return;
+    const auto row=modal.getNewTransaction();
+    setBusy(true);backendStatus->setText("Saving transaction...");
+    ApiClient::instance()->createTransaction({row.name,row.date,qRound64(row.amount*100),modal.selectedCategory()},this,
+        [this](const QJsonValue&,const QString& error){
+            if(!error.isEmpty()){backendStatus->setText(error+" Reload before retrying.");return;}
+            currentFilter="All";currentPage=1;reloadFromServer();
+        });
 }
 
 // Previous page
@@ -681,4 +650,41 @@ void Transactions::applyStyles() {
             font-size: 15px;
         }
     )");
+}
+std::optional<qint64> AddTransactionModal::selectedCategory() const {
+    const auto id=categorySelect->currentData();return id.isValid()?std::optional<qint64>(id.toLongLong()):std::nullopt;
+}
+void Transactions::setBusy(bool value){
+    busy=value;if(auto* add=findChild<QPushButton*>("txAddBtn"))add->setEnabled(!value && ApiClient::instance()->authenticated());
+    for(auto* combo:findChildren<QComboBox*>())if(combo->property("transactionId").isValid())combo->setEnabled(!value);
+}
+void Transactions::rebuildFilters(){
+    filterButtons.clear();
+    while(auto* item=filterLayout->takeAt(0)){if(auto* widget=item->widget()){widget->hide();widget->deleteLater();}delete item;}
+    QStringList names{"All","Uncategorized"};for(const auto& value:categoryOptions)names.append(value.toObject()["name"].toString());
+    for(const auto& name:names){auto* button=new QPushButton(name);button->setObjectName("txChip");button->setProperty("active",name==currentFilter);
+        connect(button,&QPushButton::clicked,this,[this,name]{onFilterClicked(name);});filterButtons.append(button);filterLayout->addWidget(button);}
+    filterLayout->addStretch();
+}
+void Transactions::loadCategories(){
+    if(!ApiClient::instance()->authenticated())return;
+    const auto request=++categoriesRequest;
+    ApiClient::instance()->listCategories(this,[this,request](const QJsonValue& value,const QString& error){
+        if(request!=categoriesRequest)return;
+        if(!error.isEmpty()){backendStatus->setText(error);return;}
+        categoryOptions=value.toArray();rebuildFilters();refreshUI();
+    });
+}
+void Transactions::reloadFromServer(){
+    if(!ApiClient::instance()->authenticated())return;
+    const auto request=++rowsRequest;setBusy(true);backendStatus->setText("Loading transactions...");
+    ApiClient::instance()->listTransactions(100,0,this,[this,request](const QJsonValue& value,const QString& error){
+        if(request!=rowsRequest)return;
+        if(!error.isEmpty()){transactions.clear();refreshUI();backendStatus->setText(error);return;}
+        transactions.clear();for(const auto& value:value.toArray()){
+            auto row=value.toObject();QString category=row["category"].toString();if(category.isEmpty())category="Uncategorized";
+            transactions.append({row["id"].toInteger(),row["name"].toString(),category,QDate::fromString(row["date"].toString(),Qt::ISODate),row["amount_cents"].toInteger()/100.0});
+        }
+        setBusy(false);refreshUI();backendStatus->setText(QString("Live backend · %1 · latest %2 records (limit 100)").arg(ApiClient::instance()->username()).arg(transactions.size()));
+    });
 }

@@ -1,3 +1,4 @@
+#include "../network/ApiClient.h"
 
 #include "ProfileMenu.h"
 
@@ -61,6 +62,10 @@ ProfileMenu::ProfileMenu(QWidget *parent) : QWidget(parent){
     setPalette(lightPalette);
 
     setupUI();
+    connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this] {
+        setAccountInfo(ApiClient::instance()->username(),ApiClient::instance()->email());
+        avatarPixmap=QPixmap();updateAvatar();
+    });
     loadProfilePicture();
     updateAvatar();
 
