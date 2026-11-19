@@ -1,0 +1,127 @@
+/* Month + Refresh */
+#bwMonth {
+    font-size: 26px;
+    font-weight: 700;
+    color: #111111;
+}
+
+QPushButton#bwRefreshButton {
+    background-color: white;
+    color: #2b35c9;
+    border: 1px solid #2b35c9;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QPushButton#bwRefreshButton:hover {
+    background-color: #eef0ff;
+}
+
+/* Slide cards */
+QFrame#bwSlide {
+    border-radius: 24px;
+}
+QFrame#bwSlide[theme="1"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #6a11cb, stop:1 #2575fc);
+}
+QFrame#bwSlide[theme="2"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #ff512f, stop:1 #dd2476);
+}
+QFrame#bwSlide[theme="3"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #136a8a, stop:1 #267871);
+}
+QFrame#bwSlide[theme="4"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #8e2de2, stop:1 #4a00e0);
+}
+QFrame#bwSlide[theme="5"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #e65c00, stop:1 #b8336a);
+}
+QFrame#bwSlide[theme="6"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2b35c9, stop:1 #e46ef5);
+}
+QFrame#bwSlide[theme="good"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #11998e, stop:1 #0b6e4f);
+}
+QFrame#bwSlide[theme="over"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #c31432, stop:1 #240b36);
+}
+QFrame#bwSlide[theme="summary"] {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1a1a2e, stop:1 #2b35c9);
+}
+
+/* Text on the slides */
+QFrame#bwSlide QLabel {
+    background: transparent;
+}
+#bwList, #bwGrid {
+    background: transparent;
+}
+#bwKicker {
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 13px;
+    font-weight: 700;
+}
+#bwHeadline {
+    color: white;
+    font-size: 34px;
+    font-weight: 800;
+}
+#bwDetail {
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 16px;
+}
+#bwListItem {
+    color: white;
+    font-size: 18px;
+}
+
+/* Recap tiles */
+QFrame#bwTile {
+    background-color: rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+}
+#bwTileLabel {
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 11px;
+    font-weight: 700;
+}
+#bwTileValue {
+    color: white;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+/* Back / Next */
+QPushButton#bwNavButton {
+    background-color: white;
+    color: #111111;
+    border: 1px solid #dddddd;
+    border-radius: 8px;
+    padding: 10px 22px;
+    font-size: 15px;
+}
+QPushButton#bwNavButton:disabled {
+    color: #aaaaaa;
+}
+QPushButton#bwNavButtonPrimary {
+    background-color: #2b35c9;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 22px;
+    font-size: 15px;
+}
+QPushButton#bwNavButtonPrimary:hover {
+    background-color: #1f28a8;
+}
+
+/* Progress dots */
+QLabel#bwDot {
+    background-color: #cfd2f0;
+    border-radius: 5px;
+}
+QLabel#bwDotActive {
+    background-color: #2b35c9;
+    border-radius: 5px;
+}
