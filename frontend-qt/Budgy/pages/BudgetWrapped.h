@@ -13,41 +13,6 @@ class QStackedWidget;
 class QPushButton;
 class QLabel;
 
-/*
- * ===================== BACKEND HOOK-UP GUIDE =====================
- *
- * 1. Which month to load:
- *      QDate month = BudgetWrapped::wrappedMonth();
- *      // use month.year() and month.month()
- *    (Shows LAST month's Wrapped until the last day of the current
- *     month, when the current month's Wrapped unlocks.)
- *
- * 2. Send that month's data as JSON in this shape:
- *    {
- *      "year": 2026,
- *      "month": 10,
- *      "monthlyBudget": 2000.0,
- *      "categories": [
- *        { "name": "Groceries", "limit": 300.0, "color": "#ff6fae" }
- *      ],
- *      "transactions": [
- *        { "merchant": "Metro", "category": "Groceries",
- *          "amount": 54.20, "date": "2026-10-03" }
- *      ]
- *    }
- *    "categories"   = the limits set in Budget & Goals
- *    "transactions" = every purchase in that month
- *
- * 3. Give it to the page (it redraws itself):
- *      page->setWrappedData(WrappedData::fromJson(jsonObject));
- *
- * 4. The Refresh button emits refreshRequested(year, month).
- *    Connect it to your fetch code, then call setWrappedData again.
- *
- * All the stats (totals, top categories, biggest purchase, etc.)
- * are worked out by the page, so the backend only sends raw data.
- * ================================================================
- */
 
 struct WrappedTransaction
 {

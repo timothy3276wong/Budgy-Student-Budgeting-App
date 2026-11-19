@@ -16,9 +16,9 @@
 #include <QJsonValue>
 #include <algorithm>
 
-// ================================================================
+
 // JSON -> WrappedData (used when connecting to the backend)
-// ================================================================
+
 WrappedData WrappedData::fromJson(const QJsonObject &json)
 {
     WrappedData result;
@@ -50,9 +50,8 @@ WrappedData WrappedData::fromJson(const QJsonObject &json)
     return result;
 }
 
-// ================================================================
+
 // Month rule: last month's Wrapped, until the last day of this month
-// ================================================================
 QDate BudgetWrapped::wrappedMonth(const QDate &today)
 {
     QDate firstOfThisMonth(today.year(), today.month(), 1);
@@ -63,9 +62,7 @@ QDate BudgetWrapped::wrappedMonth(const QDate &today)
     return firstOfThisMonth.addMonths(-1);    // otherwise: last month
 }
 
-// ================================================================
 // Page setup
-// ================================================================
 BudgetWrapped::BudgetWrapped(QWidget *parent)
     : QWidget(parent)
 {
@@ -126,9 +123,8 @@ void BudgetWrapped::loadSampleData()
     };
 }
 
-// ================================================================
-// Work out every stat from the raw transactions
-// ================================================================
+
+// stat from the raw transactions
 BudgetWrapped::WrappedStats BudgetWrapped::computeStats() const
 {
     WrappedStats s;
@@ -202,9 +198,9 @@ QString BudgetWrapped::monthName() const
     return QLocale(QLocale::English, QLocale::UnitedStates).monthName(data.month);
 }
 
-// ================================================================
+
 // Layout
-// ================================================================
+
 void BudgetWrapped::setupUI()
 {
     mainLayout = new QVBoxLayout(this);
@@ -321,9 +317,9 @@ void BudgetWrapped::goToSlide(int index)
     }
 }
 
-// ================================================================
+
 // The slides
-// ================================================================
+
 void BudgetWrapped::buildSlides()
 {
     const QString month = monthName();
