@@ -10,3 +10,5 @@ Team Qt application connected to the shared C++ backend.
 - [Live API reference](https://ttinker.net/budgy-debug/api-docs)
 
 Shared development branch: `main`. The integrated Qt app connects to the existing server by default. Original teammate branches are retained unchanged; their exact downloaded versions are recorded in `backend/docs/team-source-versions.json`.
+
+Budget Wrapped is integrated too: it shows last month until the current month’s last day. Use fictional expenses in the matching month when testing.

@@ -1,0 +1,4 @@
+Consistent backup: /var/lib/budgy-debug/pre-wrapped-20261120.db
+Preflight: all existing table row counts preserved; service user and contract verified.
+Activated: /opt/budgy-management/releases/20261120-wrapped
+Live database quick_check passed. No schema or Nginx changes.

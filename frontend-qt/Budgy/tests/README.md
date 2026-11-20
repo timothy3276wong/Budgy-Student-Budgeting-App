@@ -23,3 +23,22 @@ The widget suite now also exercises Student Hub's year/semester/course form and
 Save/Reload, stale-revision rejection, validation recovery, and the Friends & Debts
 Add form. Logout/login and switching accounts verify that neither page retains
 another account's records. No ownerless local debt JSON is read.
+
+## Budget Wrapped
+
+`../WrappedPageTest.pro` builds `BudgetWrappedTest`. Its local HTTP fixtures test
+account switches, immediate hiding of old financial details, old/out-of-order
+replies, HTTP/malformed-response errors, expired sessions and calendar boundaries.
+It needs no cloud accounts. On Linux:
+
+```sh
+mkdir -p build/wrapped-tests
+cd build/wrapped-tests
+qmake6 ../../frontend-qt/Budgy/WrappedPageTest.pro
+make -j2
+QT_QPA_PLATFORM=offscreen ./BudgetWrappedTest
+```
+
+The commands start at the repository root. `SprintSmoke.pro` also exercises the
+real Wrapped page against the local C++ service: expense cents, correct month,
+Refresh, updates, no configured limits and two-account isolation.

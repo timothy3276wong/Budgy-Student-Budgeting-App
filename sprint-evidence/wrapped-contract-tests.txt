@@ -1,0 +1,2 @@
+197 HTTP assertions passed: roles, registration, session expiry/revocation, owner isolation, CRUD, migration, restart, errors
+All 36 API operations matched their request/response schemas over real HTTP.

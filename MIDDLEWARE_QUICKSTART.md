@@ -36,6 +36,7 @@ Call after login. `2450` means $24.50 owed to you; negative means you owe them.
 | Goals | `listGoals`, `createGoal`, `updateGoal` |
 | Student Hub | `getStudentHub`, `saveStudentHub` |
 | Friends & Debts | `listDebts`, `createDebt`, `deleteDebt` |
+| Budget Wrapped | `getWrapped("2026-10", context, callback)` |
 
 Student Hub: keep the `revision` from GET and send it with your next save. A
 conflict means another device changed the plan: reload rather than overwrite.
@@ -50,3 +51,6 @@ Need an operation missing from the table? Send the desired inputs and result to
 Breun; add a validated server operation and named client method together.
 [Exact method signatures](frontend-qt/Budgy/network/ApiClient.h) ·
 [API fields](backend/web/openapi.json)
+
+Wrapped shows last month until this month’s final day, then shows this month.
+Prepare expenses in that month when rehearsing. Refresh reads saved server data.

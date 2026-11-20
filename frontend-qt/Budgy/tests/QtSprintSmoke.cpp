@@ -22,6 +22,7 @@
 #include "../pages/Transactions.h"
 #include "../pages/StudentHub.h"
 #include "../pages/FriendsDebt.h"
+#include "../pages/BudgetWrapped.h"
 
 class QtSprintSmoke:public QObject {
     Q_OBJECT
@@ -253,6 +254,34 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(debtStatus->text(),QString("Saved on server"),20000);QCOMPARE(debts->findChildren<QPushButton*>("dbDelBtn").size(),1);
         done=false;api->deleteDebt(debtId,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());api->logout();
         qInfo("PASS: real Student Hub and Friends & Debts forms, cents, conflict handling, invalid input recovery, relogin persistence and account switching.");
+    }
+
+    void wrappedWorkflow(){
+        auto* api=ApiClient::instance();const auto suffix=QUuid::createUuid().toString(QUuid::Id128).left(12);
+        const auto alice="wrapped_alice_"+suffix,bob="wrapped_bob_"+suffix,password="Synthetic-only-"+suffix;
+        bool done=false;QString failure;QJsonValue result;
+        auto finished=[&](const QJsonValue& value,const QString& error){result=value;failure=error;done=true;};
+        for(const auto& user:{alice,bob}){done=false;api->registerAccount(user,password,"",this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());}
+        done=false;api->login(alice,password,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        const auto month=BudgetWrapped::wrappedMonth();
+        done=false;api->createTransaction({"Wrapped test merchant",month,-2450,std::nullopt},this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        BudgetWrapped page;page.show();
+        auto text=[&]{QString value;for(auto* label:page.findChildren<QLabel*>())if(label->isVisible())value+=label->text()+"\n";return value;};
+        QTRY_VERIFY_WITH_TIMEOUT(text().contains("Wrapped is here"),20000);
+        auto advance=[&]{for(auto* b:page.findChildren<QPushButton*>())if(b->isVisible()&&b->text()=="Next"){b->click();return;}};
+        advance();QVERIFY(text().contains("$24.50"));
+        done=false;api->createTransaction({"Wrapped second merchant",month,-100,std::nullopt},this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT(text().contains("Wrapped is here"),20000);advance();QVERIFY(text().contains("$25.50"));
+        // Navigation and explicit Refresh both use the real backend.
+        for(int i=0;i<5;++i){advance();}
+        QVERIFY(text().contains("No budget limits set"));
+        auto* refresh=page.findChild<QPushButton*>("bwRefreshButton");QVERIFY(refresh);refresh->click();
+        QTRY_VERIFY_WITH_TIMEOUT(text().contains("Wrapped is here"),20000);
+        api->logout();QVERIFY(!text().contains("$25.50"));QTRY_VERIFY(text().contains("Sign in"));
+        done=false;api->login(bob,password,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT(text().contains("No spending recorded"),20000);QVERIFY(!text().contains("Wrapped test merchant"));
+        api->logout();
+        qInfo("PASS: Wrapped real backend, signed cents, correct month, refresh, updates, no-limit wording and account isolation.");
     }
 
 };

@@ -39,7 +39,7 @@ Backend: configure CMake with `BUDGY_BUILD_MANAGEMENT=ON`, Crow and standalone A
 - Qt `SprintSmoke.pro`: exercises the actual Add Category, Edit Budget, Create Goal and Edit Goal dialogs, transactions, login/logout and account isolation.
 - Qt `ApiClientTest.pro`: local fixtures check credential destination restrictions and invalid/network/server responses without cloud writes.
 
-Student Hub, Friends & Debts and Budget Wrapped were still empty in the November 10 downloaded Qt sources. On November 16, remote main `7af8a28` has new Student Hub and Friends & Debts implementations; those newer pages were subsequently adapted in this branch (see the additional page adapters section below). See [meeting notes](../../MEETING_UPDATE.md) for the persistence and merge decisions. Budget Wrapped is still a placeholder. This integration does not certify production security or implement arbitrary remote code execution.
+Student Hub, Friends & Debts and Budget Wrapped were still empty in the November 10 downloaded Qt sources. On November 16, remote main `7af8a28` has new Student Hub and Friends & Debts implementations; those newer pages were subsequently adapted in this branch (see the additional page adapters section below). See [meeting notes](../../MEETING_UPDATE.md) for the persistence and merge decisions. Budget Wrapped now loads from `GET /api/wrapped`. This integration does not certify production security or implement arbitrary remote code execution.
 
 ## Current deployment
 
@@ -91,7 +91,7 @@ Dashboard API behavior is retained rather than overwritten with main's local UI.
 The OpenAPI contract is now 0.4.0 with 35 operations. Local real-HTTP coverage now
 has 188 counted assertions plus the concurrent save race. Widget checks include
 both new teammate forms, conflict handling, invalid-input recovery and account
-switching. Budget Wrapped remains a placeholder. Windows runtime is unverified.
+switching. Budget Wrapped loads from `GET /api/wrapped`. Windows runtime is unverified.
 
 ### Deployment and verification
 
@@ -134,3 +134,35 @@ Student Hub, debts and account isolation. Windows runtime is still unverified.
 Read-only comparison confirms the 23 active backend source files match the deployed
 service and public OpenAPI 0.4.0 matches main. No service restart or database writes
 were needed for this merge. Existing teammates can use main and the existing server.
+
+## Budget Wrapped integration — November 20
+
+Integrated `tim_budget_wrapped_backend` at `1891154`, including Yash's `ea941db`
+and `294fead` slide-based Qt UI. Timothy's owner-scoped `/api/wrapped` query and
+named `ApiClient::getWrapped` method provide monthly budgets, category limits and
+expense rows (positive cents). The contract advances to 0.5.0 / 36 operations.
+No new schema is required.
+
+The adapter clears financial models and hides old widgets immediately on session
+change, loading and errors. Out-of-order requests cannot restore stale data.
+Display-only labels treat merchant names as plain text; rich category lists escape
+names. Budget compliance is not claimed when no limits exist. The team's month
+rule remains: previous month, switching to current month on its final day.
+
+Added controlled Qt fixtures for delayed replies, session changes/expiry, request
+ordering, HTTP/malformed responses and year/leap-month boundaries. The real-HTTP
+widget suite also covers Refresh, automatic updates, correct month/cents and owner
+isolation with synthetic local records. See `sprint-evidence/wrapped-*` for results.
+
+Deployment: `/opt/budgy-management/releases/20261120-wrapped` is active through
+`budgy-debug.service`. A consistent backup was taken first; a private snapshot
+started as the real service user preserved counts in all eight existing tables.
+The live database passed quick_check. No schema, Nginx or other service changes
+were required. Public HTTPS serves the exact 0.5.0 contract and unauthenticated
+Wrapped access returns 401. All seven pre-existing services remain active.
+
+Verification on this merge: 8/8 local and native-server CTest suites, 197 HTTP
+assertions across all 36 contract operations, 9 client-fixture passes, 6 Wrapped
+fixture passes and 5 full Qt widget-suite passes (Qt counts include setup/cleanup).
+Tests use local disposable data; public verification creates no cloud accounts or
+records. The actual Qt App builds on Linux. Windows runtime remains unverified.

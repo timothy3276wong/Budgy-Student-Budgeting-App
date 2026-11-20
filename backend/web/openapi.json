@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Budgy C++ Backend",
-    "version": "0.4.0",
-    "description": "Authenticated C++ team backend. UTF-8 JSON; money in integer cents. Ownership comes only from bearer sessions, never client user IDs. Writes require X-Budgy-Request: 1 and Content-Type: application/json. Mutation limit 8192 bytes; student-hub plan limit 65536 bytes. Student plans use revision checks: reload after 409 before saving. Debt friends are labels, not access grants or transfers to another registered user. Login/register share 30 attempts/minute."
+    "version": "0.5.0",
+    "description": "Authenticated C++ team backend. UTF-8 JSON; money in integer cents. Ownership comes only from bearer sessions, never client user IDs. Writes require X-Budgy-Request: 1 and Content-Type: application/json. Mutation limit 8192 bytes; student-hub plan limit 65536 bytes. Student plans use revision checks: reload after 409 before saving. Debt friends are labels, not access grants or transfers to another registered user. Login/register share 30 attempts/minute. Budget Wrapped adds an account-scoped GET /api/wrapped?month=YYYY-MM returning expense amounts as positive cents."
   },
   "servers": [
     {
@@ -973,6 +973,62 @@
             }
           }
         }
+      }
+    },
+    "/api/wrapped": {
+      "get": {
+        "operationId": "getWrapped",
+        "summary": "getWrapped",
+        "description": "Budget Wrapped for one month: the account's monthly budget, every owned category with that month's limit, and that month's expenses (positive cents, oldest first). Income is excluded.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Include this ID when reporting a failure."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wrapped"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. 400 invalid input; 401 sign-in required; 403 forbidden; 404 missing/inaccessible; 409 duplicate; 413 oversized; 429 auth rate limit; 500/503 service error. See error field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "description": "YYYY-MM; year 0000 is invalid."
+            }
+          }
+        ]
       }
     },
     "/api/admin/users": {
@@ -3103,6 +3159,80 @@
             }
           }
         }
+      },
+      "Wrapped": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "year": {
+            "type": "integer"
+          },
+          "month": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "monthly_budget_cents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "limit_cents": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              },
+              "required": [
+                "name",
+                "limit_cents"
+              ]
+            }
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "merchant": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "amount_cents": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "required": [
+                "merchant",
+                "category",
+                "amount_cents",
+                "date"
+              ]
+            }
+          }
+        },
+        "required": [
+          "year",
+          "month",
+          "monthly_budget_cents",
+          "categories",
+          "transactions"
+        ]
       }
     }
   }

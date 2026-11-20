@@ -117,6 +117,9 @@ void ApiClient::listTransactions(int limit,int offset,QObject* context,Callback 
 void ApiClient::getFinance(const QString& month,QObject* context,Callback callback) {
     request("GET","api/finance?month="+QString::fromLatin1(QUrl::toPercentEncoding(month)),{},context,std::move(callback));
 }
+void ApiClient::getWrapped(const QString& month,QObject* context,Callback callback) {
+    request("GET","api/wrapped?month="+QString::fromLatin1(QUrl::toPercentEncoding(month)),{},context,std::move(callback));
+}
 void ApiClient::listCategories(QObject* context,Callback callback) {
     request("GET","api/categories",{},context,std::move(callback));
 }

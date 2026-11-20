@@ -1,29 +1,20 @@
-# Group meeting — November 16, 2026
+# Weekly update — November 20, 2026
 
-## Say this
+I integrated the team's Student Hub and Friends & Debts pages with our shared C++
+backend, added account-specific storage and conflicting-save protection, and merged
+the server integration into main while preserving the newer Transactions UI.
 
-“I connected the team's Student Hub and Friends & Debts pages to our C++ server.
-They now save per account instead of relying on this computer. Student Hub also
-checks for changes from another device before overwriting a plan.
+I then integrated Yash's Budget Wrapped page and Timothy's backend connection.
+I fixed stale account data during switching/loading/errors, added delayed-response
+and session-expiry checks, and deployed the updated server. Everyone can use main
+with the same ApiClient and existing server.
 
-Everyone can use the same ApiClient methods for login, reading and saving. You
-don't need to install a database or manage tokens. I'd like one teammate to try
-main on Windows and each page owner to review their adapter.”
+Validation: 8 backend suites, 197 HTTP checks across 36 API operations, client
+fixtures and actual Qt workflows passed. The main remaining check is running the
+complete app on a teammate's Windows machine and rehearsing the group demo.
+Wrapped uses last month until the final day of this month; prepare fictional
+expenses in the matching month when rehearsing.
 
-## Show this (2–3 minutes)
-
-1. Sign in. In Student Hub add an academic year, semester and a course. Click Save.
-2. In Friends & Debts, add a fictional $24.50 lunch entry.
-3. Sign out and back in: both remain. Show Dashboard's related totals/entries.
-4. Sign into a second account: it has its own empty plan and debts.
-
-## Coordinate
-
-- Ask Student Hub and Friends & Debts owners to review their existing UI + the new
-  adapter behavior (explicit Save for plans, immediate Add/Delete for debts).
-- Ask one Windows teammate to build and try sign-in/save/sign-out/sign-in.
-- The integration is merged into main with the newer Transactions UI preserved and connected. Review the final merge and use main for subsequent work.
-- Clarify future debt sharing separately: a friend's name is currently a label,
-  not a registered-user link. Budget Wrapped is still a teammate placeholder.
-
-See [quick setup](MIDDLEWARE_QUICKSTART.md) and [local validation](DEMO_START_HERE.md).
+Source contributions: Yash authored the Wrapped UI; Timothy authored its monthly
+query/API connection. Breun handled shared-server integration, account-state fixes,
+validation and deployment. No Windows runtime validation is claimed.

@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='budgy-sprint-') as temporary:
         for path in ['/','/app.js','/style.css','/api/health','/openapi.json']:request(path,user=None)
         contract=request('/openapi.json',user=None)
         assert contract==json.loads((source/'web/openapi.json').read_text())
-        assert sum(len(operations) for operations in contract['paths'].values())==35
+        assert sum(len(operations) for operations in contract['paths'].values())==36
         for path in ['/api/me','/api/transactions','/api/admin/users']:request(path,user=None,expected=401)
         request('/api/me',headers={'Authorization':'Bearer '+'a'*64},expected=401)
         request('/api/auth/login','POST',{'username':'alice','password':'incorrect'},user=None,expected=401)
@@ -137,6 +137,19 @@ with tempfile.TemporaryDirectory(prefix='budgy-sprint-') as temporary:
         assert request('/api/finance?month=2026-10')['spent_cents']==900
         other=request('/api/finance?month=2026-11',user='bob')
         assert other['budget_cents']==0 and other['categories']==[] and other['spent_cents']==2450
+        # Budget Wrapped: one month's expenses (positive), owned limits, account isolation.
+        wrapped=request('/api/wrapped?month=2026-11')
+        assert wrapped['year']==2026 and wrapped['month']==11 and wrapped['monthly_budget_cents']==10000
+        assert wrapped['categories']==[{'name':'Groceries','limit_cents':5000}]
+        assert [(t['merchant'],t['category'],t['amount_cents'],t['date']) for t in wrapped['transactions']]==[('Existing data','Uncategorized',100,'2026-11-01'),('Updated groceries','Groceries',3200,'2026-11-06')]
+        assert request('/api/wrapped?month=2026-10')['transactions']==[{'merchant':'Prior month','category':'Uncategorized','amount_cents':900,'date':'2026-10-31'}]
+        bob_wrapped=request('/api/wrapped?month=2026-11',user='bob')
+        assert bob_wrapped['monthly_budget_cents']==0 and bob_wrapped['categories']==[]
+        assert [t['merchant'] for t in bob_wrapped['transactions']]==['Bob only']
+        assert request('/api/wrapped?month=2026-09')['transactions']==[]
+        for query in ['','?month=2026-13','?month=0000-01','?month=2026-1']:
+            request('/api/wrapped'+query,expected=400)
+        request('/api/wrapped?month=2026-11',user=None,expected=401)
         stop();start()
         assert request('/api/finance?month=2026-11')==summary
         for row in [income,prior]:request(f"/api/transactions/{row['id']}",'DELETE',expected=204)

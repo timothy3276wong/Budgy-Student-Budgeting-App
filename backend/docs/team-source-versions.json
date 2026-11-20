@@ -101,6 +101,16 @@
         "frontend-qt/Budgy/pages/FriendsDebt.cpp",
         "frontend-qt/Budgy/components/QtIncludes.h"
       ]
+    },
+    {
+      "date": "2026-11-20",
+      "method": "merge existing team Wrapped branch, preserve both parent histories, then fix account-state lifecycle",
+      "source_branch": "tim_budget_wrapped_backend",
+      "source_commit": "1891154",
+      "included_frontend_commits": [
+        "ea941db",
+        "294fead"
+      ]
     }
   ]
 }

@@ -1,0 +1,54 @@
+SQLite schema ready; existing transactions preserved.
+Testing disposable local backend: http://127.0.0.1:60249/
+********* Start testing of QtSprintSmoke *********
+Config: Using QtTest library 6.12.0, Qt 6.12.0 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 16.2.1 20260810), arch unknown
+PASS   : QtSprintSmoke::initTestCase()
+QDEBUG : QtSprintSmoke::actualWidgetsAndApi() Dashboard stylesheet loaded successfully
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::actualWidgetsAndApi() This plugin does not support propagateSizeHints()
+QINFO  : QtSprintSmoke::actualWidgetsAndApi() PASS: team Qt pages, real budgets and goal dialogs, persistence, ownership and admin denial.
+PASS   : QtSprintSmoke::actualWidgetsAndApi()
+QDEBUG : QtSprintSmoke::newTeamPages() Dashboard stylesheet loaded successfully
+QWARN  : QtSprintSmoke::newTeamPages() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::newTeamPages() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::newTeamPages() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::newTeamPages() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::newTeamPages() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::newTeamPages() qt.widgets.abtractitemview: edit: editing failed
+QWARN  : QtSprintSmoke::newTeamPages() This plugin does not support propagateSizeHints()
+QINFO  : QtSprintSmoke::newTeamPages() PASS: real Student Hub and Friends & Debts forms, cents, conflict handling, invalid input recovery, relogin persistence and account switching.
+PASS   : QtSprintSmoke::newTeamPages()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QWARN  : QtSprintSmoke::wrappedWorkflow() This plugin does not support propagateSizeHints()
+QINFO  : QtSprintSmoke::wrappedWorkflow() PASS: Wrapped real backend, signed cents, correct month, refresh, updates, no-limit wording and account isolation.
+PASS   : QtSprintSmoke::wrappedWorkflow()
+PASS   : QtSprintSmoke::cleanupTestCase()
+Totals: 5 passed, 0 failed, 0 skipped, 0 blacklisted, 7351ms
+********* Finished testing of QtSprintSmoke *********
+PASS: Qt integration completed; temporary database removed. No cloud writes.
