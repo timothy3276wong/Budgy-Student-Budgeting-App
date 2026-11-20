@@ -8,7 +8,7 @@
 // Creates the login page
 Login::Login(QWidget *parent)
     : QWidget(parent)
-{
+{ 
     setObjectName("authPage");
 
     // Center the authentication card
@@ -24,7 +24,7 @@ Login::Login(QWidget *parent)
     title->setObjectName("authTitle");
     cardLayout->addWidget(title);
 
-    QLabel *subtitle = new QLabel("Sprint integration · C++ backend");
+    QLabel *subtitle = new QLabel("Budgeting for students");
     cardLayout->addWidget(subtitle);
 
     cardLayout->addSpacing(16);
@@ -110,7 +110,17 @@ void Login::handleLogin()
     ApiClient::instance()->login(username,password,this,[this](const QJsonValue&,const QString& error) {
         loginButton->setEnabled(true);
         passwordInput->clear();
-        if(!error.isEmpty()) {errorLabel->setText(error);errorLabel->show();return;}
+        if (!error.isEmpty()) {
+            // Keep the original error for debugging
+            qWarning() << "Login error:" << error;
+
+            // Remove technical request ID from displayed message
+            QString message = error.section(" [request ", 0, 0);
+
+            errorLabel->setText(message);
+            errorLabel->show();
+            return;
+        }
         errorLabel->hide();emit loginSuccessful();
     });
 }

@@ -66,7 +66,7 @@ CreateAccount::CreateAccount(QWidget *parent)
     cardLayout->addWidget(passwordLabel);
 
     passwordInput = new QLineEdit();
-    passwordInput->setPlaceholderText("Create a password");
+    passwordInput->setPlaceholderText("Use at least 12 characters");
     passwordInput->setEchoMode(QLineEdit::Password);
     cardLayout->addWidget(passwordInput);
 
@@ -84,6 +84,7 @@ CreateAccount::CreateAccount(QWidget *parent)
     errorLabel = new QLabel();
     errorLabel->setObjectName("authError");
     errorLabel->setWordWrap(true);
+    errorLabel->setTextFormat(Qt::PlainText);
     errorLabel->hide();
     cardLayout->addWidget(errorLabel);
 
@@ -119,7 +120,26 @@ void CreateAccount::handleCreateAccount()
         passwordInput->text().isEmpty() ||
         confirmPasswordInput->text().isEmpty()) {
 
-        errorLabel->setText("Please fill in all fields.");
+        errorLabel->setText("Please fill in all required fields.");
+        errorLabel->show();
+        return;
+    }
+    
+    // Validate password length before contacting the backend
+    int passwordLength = passwordInput->text().toUtf8().size();
+
+    if (passwordLength < 12) {
+        errorLabel->setText(
+            "Password must be at least 12 characters long."
+        );
+        errorLabel->show();
+        return;
+    }
+
+    if (passwordLength > 512) {
+        errorLabel->setText(
+            "Password is too long."
+        );
         errorLabel->show();
         return;
     }
@@ -134,8 +154,20 @@ void CreateAccount::handleCreateAccount()
     ApiClient::instance()->registerAccount(usernameInput->text().trimmed(),passwordInput->text(),emailInput->text().trimmed(),this,
         [this](const QJsonValue&,const QString& error) {
             registerButton->setEnabled(true);
-            if(!error.isEmpty()) {errorLabel->setText(error);errorLabel->show();return;}
-            passwordInput->clear();confirmPasswordInput->clear();errorLabel->hide();
+            if (!error.isEmpty()) {
+                // Keep the original error for debugging
+                qWarning() << "Registration error:" << error;
+
+                // Remove technical request ID from displayed message
+                QString message = error.section(" [request ", 0, 0);
+
+                errorLabel->setText(message);
+                errorLabel->show();
+                return;
+            }
+            passwordInput->clear();
+            confirmPasswordInput->clear();
+            errorLabel->hide();
             emit loginRequested();
         });
 }

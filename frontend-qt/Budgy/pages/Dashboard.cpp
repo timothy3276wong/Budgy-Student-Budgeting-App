@@ -129,7 +129,14 @@ Dashboard::Dashboard(QWidget *parent): QWidget(parent),currentData(){
     }
 
     connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this] {
-        studentFinances.clear();serverDebts.clear();studentTuition=0;setDashboardData({});backendStatus->setText("Signed out");
+        studentFinances.clear();
+        serverDebts.clear();
+
+        studentTuition = 0.0;
+        studentGap = 0.0;
+
+        setDashboardData({});
+        backendStatus->setText("Signed out");
         if(ApiClient::instance()->authenticated()) reloadFromServer();
     });
     connect(ApiClient::instance(),&ApiClient::dataChanged,this,&Dashboard::reloadFromServer);
@@ -150,25 +157,64 @@ void Dashboard::showEvent(QShowEvent *event) {
     if(ApiClient::instance()->authenticated()) reloadFromServer();
 }
 void Dashboard::reloadFromServer() {
-    if(!ApiClient::instance()->authenticated()) return;
+
+    if(!ApiClient::instance()->authenticated()) 
+        return;
     reloadDebtSummary();
+
     backendStatus->setText("Loading monthly summary...");
+
     ApiClient::instance()->getFinance(QDate::currentDate().toString("yyyy-MM"),this,
         [this](const QJsonValue& value,const QString& error) {
-            if(!error.isEmpty()) {setDashboardData({});backendStatus->setText(error);return;}
-            const auto obj=value.toObject();DashboardData data;
+            
+            if(!error.isEmpty()) {
+                setDashboardData({});
+                backendStatus->setText(error);
+                return;
+            }
+            const auto obj=value.toObject();
+            DashboardData data;
             data.metrics.bankBalance=obj["recorded_balance_cents"].toInteger()/100.0;
             data.metrics.income=obj["income_cents"].toInteger()/100.0;
             data.metrics.monthlyExpenses=obj["spent_cents"].toInteger()/100.0;
-            for(const auto& entry:obj["categories"].toArray()) {
-                auto row=entry.toObject();
-                data.categories.push_back({row["name"].toString(),row["spent_cents"].toInteger()/100.0,"#6D83FF"});
+            
+            // Colour palette for budget categories
+            const QStringList categoryColors = {
+                "#6D83FF",  // Blue
+                "#36B5A0",  // Teal
+                "#F4AD55",  // Orange
+                "#B48BE0",  // Purple
+                "#EF789A",  // Pink
+                "#55A6D9",  // Light blue
+                "#82B96B",  // Green
+                "#E6C34E"   // Yellow
+            };
+
+            int colorIndex = 0;
+            
+            // Assign a different colour to each category
+            for (const auto &entry : obj["categories"].toArray()) {
+                auto row = entry.toObject();
+
+                QString color = categoryColors[
+                    colorIndex % categoryColors.size()
+                ];
+
+                data.categories.push_back({
+                    row["name"].toString(),
+                    row["spent_cents"].toInteger() / 100.0,
+                    color
+                });
+
+                colorIndex++;
             }
             if(obj["uncategorized_cents"].toInteger()>0)
                 data.categories.push_back({"Uncategorized",obj["uncategorized_cents"].toInteger()/100.0,"#999999"});
+
             for(const auto& entry:obj["recent_transactions"].toArray()) {
                 auto row=entry.toObject();data.transactions.push_back({row["name"].toString(),row["category"].toString(),row["date"].toString(),row["amount_cents"].toInteger()/100.0,"#6D83FF"});
             }
+
             setDashboardData(data);
             backendStatus->setText("Live backend · "+obj["month"].toString()+" · Balance is the sum of recorded transactions.");
         });
@@ -452,11 +498,20 @@ void Dashboard::setupUI()
         ), 1, 0
     );
 
-    grid->addWidget(
-        makeSummaryCard(
-            "Student Finances", &tuitionValue
-        ), 1, 1
+    // Student finances summary card
+    QWidget *studentCard = makeSummaryCard(
+        "Total Tuition & Fees", &tuitionValue
     );
+
+    // Display remaining funding gap below tuition
+    gapValue = makeLabel(
+        "Remaining gap: $0.00",
+        "dashSummaryTitle"
+    );
+
+    studentCard->layout()->addWidget(gapValue);
+
+    grid->addWidget(studentCard, 1, 1);
 
     grid->setColumnStretch(0, 1);
     grid->setColumnStretch(1, 1);
@@ -491,7 +546,8 @@ void Dashboard::refreshUI()
         money(currentData.metrics.monthlyExpenses)
     );
 
-    tuitionValue->setText("Not connected");
+    tuitionValue->setText(money(studentTuition));
+    gapValue->setText("Remaining gap: " + money(studentGap));
     balanceValue->setProperty("financeMetric","balance");
     expensesValue->setProperty("financeMetric","expenses");
 
@@ -528,7 +584,6 @@ void Dashboard::refreshUI()
 
     // Update student finances.
     clearLayout(financesLayout);
-    financesLayout->addWidget(new QLabel("Student Hub is not implemented yet."));
 
     for (const auto &item : currentData.finances) {
         auto *row = new QHBoxLayout;
@@ -542,7 +597,7 @@ void Dashboard::refreshUI()
 
         row->addWidget(
             makeLabel(
-                "$" + QString::number(item.amount, 'f', 0),
+                money(item.amount),
                 "dashFinanceAmount"
             )
         );
@@ -659,20 +714,36 @@ void Dashboard::refreshUI()
     );
 }
 
-void Dashboard::setStudentFinances(double credits,double tuition,double funding,double gap){
+void Dashboard::setStudentFinances(double credits, double tuition, double funding,double gap){
     (void)credits;
-    studentTuition=tuition;
-    studentFinances={{"Tuition & fees",tuition},{"Funding",funding},{"Remaining gap",gap}};
-    currentData.debts=serverDebts;
-    currentData.finances=studentFinances;currentData.metrics.tuitionCosts=studentTuition;refreshUI();
+
+    studentTuition = tuition;
+    studentGap = gap;
+
+    studentFinances = {
+        {"Tuition & fees", tuition},
+        {"Funding", funding},
+        {"Remaining gap", gap}
+    };
+
+    currentData.debts = serverDebts;
+    currentData.finances = studentFinances;
+    currentData.metrics.tuitionCosts = studentTuition;
+
+    refreshUI();
 }
 
 void Dashboard::reloadDebtSummary(){
     if(!ApiClient::instance()->authenticated())return;
     ApiClient::instance()->listDebts(5,0,this,[this](const QJsonValue& value,const QString& error){
         serverDebts.clear();
-        if(error.isEmpty())for(const auto& value:value.toArray()){
-            const auto row=value.toObject();serverDebts.push_back({row["friend"].toString(),row["note"].toString(),row["amount_cents"].toInteger()/100.0});
+        if(error.isEmpty()){
+            for(const auto& value:value.toArray()){
+                const auto row=value.toObject();
+                serverDebts.push_back({
+                    row["friend"].toString(),row["note"].toString(),row["amount_cents"].toInteger()/100.0
+                }
+            );}
         }
         currentData.debts=serverDebts;refreshUI();
     });
