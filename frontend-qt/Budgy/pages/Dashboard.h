@@ -89,11 +89,13 @@ private:
     DashboardData currentData;
     QVector<FinanceEntry> studentFinances;
     double studentTuition = 0;
+    double studentGap = 0.0;
 
     QLabel *balanceValue = nullptr;
     QLabel *incomeValue = nullptr;
     QLabel *expensesValue = nullptr;
     QLabel *tuitionValue = nullptr;
+    QLabel *gapValue = nullptr;
 
     QWidget *budgetChart = nullptr;
     QVBoxLayout *legendLayout = nullptr;
