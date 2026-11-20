@@ -1,0 +1,4 @@
+Consistent backup: /var/lib/budgy-debug/pre-profile-db-20261120.db
+Preflight: all existing table row counts preserved; service user and contract verified.
+Activated: /opt/budgy-management/releases/20261120-profile-db
+Live database quick_check passed. Additive auth_avatars table ready; all previous tables preserved. No Nginx changes.

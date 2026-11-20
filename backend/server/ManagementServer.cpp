@@ -1,6 +1,7 @@
 #include "AuthStore.hpp"
 #include "FinanceStore.hpp"
 #include "GoalStore.hpp"
+#include "ProfileStore.hpp"
 #include "TeamPageStore.hpp"
 #include "auth/UserStore.hpp"
 #include "budgy/CategoryRepository.h"
@@ -98,7 +99,7 @@ struct Guard {
     if (publicRoute)
       return;
     if (req.method != crow::HTTPMethod::GET) {
-      if (req.body.size() > (req.url == "/api/student-hub" ? 65536u : 8192u)) {
+      if (req.body.size() > ((req.url == "/api/student-hub" || req.url == "/api/profile/avatar") ? 65536u : 8192u)) {
         res = error(413, "Request too large");
         res.end();
         return;
@@ -352,6 +353,7 @@ int main(int argc, char **argv) {
     budgy::finance::Store(database).initialize();
     budgy::goals::Store(database).initialize();
     budgy::pages::Store(database).initialize();
+    budgy::profile::Store(database).initialize();
     app.get_middleware<Guard>().database = database;
     auto serve = [&](const char *file, const char *type) {
       std::ifstream stream(web / file, std::ios::binary);
@@ -576,6 +578,15 @@ int main(int argc, char **argv) {
             return crow::response(204);
           });
         });
+    CROW_ROUTE(app,"/api/profile/avatar").methods(crow::HTTPMethod::GET,crow::HTTPMethod::PUT,crow::HTTPMethod::DELETE)([&](const crow::request& req){
+      return authResponse([&]{
+        budgy::profile::Store store(database);const auto& owner=app.get_context<Guard>(req).user;
+        if(req.method==crow::HTTPMethod::GET)return crow::response(store.avatar(owner));
+        if(req.method==crow::HTTPMethod::DELETE){store.remove(owner);return crow::response(204);}
+        auto body=object(req,{"width","height","rgba_base64"});
+        return crow::response(store.save(owner,static_cast<int>(integerField(body,"width",1,96)),static_cast<int>(integerField(body,"height",1,96)),stringField(body,"rgba_base64")));
+      });
+    });
     CROW_ROUTE(app, "/api/wrapped")([&](const crow::request &req) {
       return authResponse([&] {
         const auto *month = req.url_params.get("month");

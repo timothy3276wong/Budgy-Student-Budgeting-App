@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='budgy-sprint-') as temporary:
         for path in ['/','/app.js','/style.css','/api/health','/openapi.json']:request(path,user=None)
         contract=request('/openapi.json',user=None)
         assert contract==json.loads((source/'web/openapi.json').read_text())
-        assert sum(len(operations) for operations in contract['paths'].values())==36
+        assert sum(len(operations) for operations in contract['paths'].values())==39
         for path in ['/api/me','/api/transactions','/api/admin/users']:request(path,user=None,expected=401)
         request('/api/me',headers={'Authorization':'Bearer '+'a'*64},expected=401)
         request('/api/auth/login','POST',{'username':'alice','password':'incorrect'},user=None,expected=401)
@@ -247,6 +247,36 @@ with tempfile.TemporaryDirectory(prefix='budgy-sprint-') as temporary:
         assert request(debt_path)==debt
         request(debt_path,'DELETE',expected=204);request(debt_path,expected=404)
         request(f"/api/debts/{negative['id']}",'DELETE',expected=204)
+        # Profile images live in the server database, never a per-computer path.
+        import base64
+        avatar_path='/api/profile/avatar'
+        empty_avatar={'avatar':None}
+        red={'width':1,'height':1,'rgba_base64':base64.b64encode(bytes([255,0,0,255])).decode()}
+        blue={'width':1,'height':1,'rgba_base64':base64.b64encode(bytes([0,0,255,255])).decode()}
+        request(avatar_path,user=None,expected=401)
+        request(avatar_path,'PUT',red,user=None,expected=401)
+        assert request(avatar_path)==empty_avatar
+        assert request(avatar_path,'PUT',red)=={'avatar':red}
+        assert request(avatar_path,user='bob')==empty_avatar
+        assert request(avatar_path+'?username=bob')=={'avatar':red}
+        for changes in [{'width':True},{'width':0},{'width':97},{'height':1.5},{'rgba_base64':'not base64'},{'rgba_base64':'AAAA'},{'rgba_base64':'/wAA/w=A'},{'username':'bob'},{'path':'/tmp/image.png'}]:
+            request(avatar_path,'PUT',dict(red,**changes),expected=400)
+        assert request(avatar_path)=={'avatar':red}
+        large_avatar={'width':96,'height':96,'rgba_base64':base64.b64encode(bytes([255,0,0,255])*96*96).decode()}
+        assert len(json.dumps(large_avatar))>8192
+        assert request(avatar_path,'PUT',large_avatar)=={'avatar':large_avatar}
+        assert request(avatar_path,'PUT',blue,user='bob')=={'avatar':blue}
+        request(avatar_path,'PUT',raw=b'x'*65537,expected=413)
+        with sqlite3.connect(database) as db:
+            assert db.execute("SELECT width,height,rgba_base64 FROM auth_avatars WHERE username='alice'").fetchone()==(96,96,large_avatar['rgba_base64'])
+        stop();start()
+        assert request(avatar_path)=={'avatar':large_avatar}
+        assert request(avatar_path,user='bob')=={'avatar':blue}
+        request(avatar_path,'DELETE',user='bob',expected=204)
+        assert request(avatar_path,user='bob')==empty_avatar
+        assert request(avatar_path)=={'avatar':large_avatar}
+        request(avatar_path,'DELETE',expected=204)
+        assert request(avatar_path)==empty_avatar
         request('/api/auth/password','POST',{'current_password':'wrong','new_password':'new-synthetic-passphrase'},expected=401)
         request('/api/auth/password','POST',{'current_password':password,'new_password':'new-synthetic-passphrase'},expected=204)
         request('/api/me',expected=401)

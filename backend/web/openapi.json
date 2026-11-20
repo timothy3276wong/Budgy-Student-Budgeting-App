@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Budgy C++ Backend",
-    "version": "0.5.0",
-    "description": "Authenticated C++ team backend. UTF-8 JSON; money in integer cents. Ownership comes only from bearer sessions, never client user IDs. Writes require X-Budgy-Request: 1 and Content-Type: application/json. Mutation limit 8192 bytes; student-hub plan limit 65536 bytes. Student plans use revision checks: reload after 409 before saving. Debt friends are labels, not access grants or transfers to another registered user. Login/register share 30 attempts/minute. Budget Wrapped adds an account-scoped GET /api/wrapped?month=YYYY-MM returning expense amounts as positive cents."
+    "version": "0.6.0",
+    "description": "Authenticated C++ team backend. UTF-8 JSON; money in integer cents. Ownership comes only from bearer sessions, never client user IDs. Writes require X-Budgy-Request: 1 and Content-Type: application/json. Mutation limit 8192 bytes; student-hub plan limit 65536 bytes. Student plans use revision checks: reload after 409 before saving. Debt friends are labels, not access grants or transfers to another registered user. Login/register share 30 attempts/minute. Budget Wrapped adds an account-scoped GET /api/wrapped?month=YYYY-MM returning expense amounts as positive cents. Account avatars are stored in SQLite as canonical base64 RGBA pixels, at most 96x96. Avatar writes share the 64KiB plan limit; other writes retain 8KiB."
   },
   "servers": [
     {
@@ -2227,6 +2227,163 @@
           }
         ]
       }
+    },
+    "/api/profile/avatar": {
+      "get": {
+        "operationId": "getAvatar",
+        "summary": "getAvatar",
+        "description": "Read, save or remove only the authenticated account avatar. No client paths, URLs, usernames or encoded image files are accepted.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Include this ID when reporting a failure."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. 400 invalid input; 401 sign-in required; 403 forbidden; 404 missing/inaccessible; 409 duplicate; 413 oversized; 429 auth rate limit; 500/503 service error. See error field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setAvatar",
+        "summary": "setAvatar",
+        "description": "Read, save or remove only the authenticated account avatar. No client paths, URLs, usernames or encoded image files are accepted.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Include this ID when reporting a failure."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. 400 invalid input; 401 sign-in required; 403 forbidden; 404 missing/inaccessible; 409 duplicate; 413 oversized; 429 auth rate limit; 500/503 service error. See error field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Avatar"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Budgy-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteAvatar",
+        "summary": "deleteAvatar",
+        "description": "Read, save or remove only the authenticated account avatar. No client paths, URLs, usernames or encoded image files are accepted.",
+        "responses": {
+          "204": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Include this ID when reporting a failure."
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. 400 invalid input; 401 sign-in required; 403 forbidden; 404 missing/inaccessible; 409 duplicate; 413 oversized; 429 auth rate limit; 500/503 service error. See error field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Budgy-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3233,6 +3390,68 @@
           "categories",
           "transactions"
         ]
+      },
+      "Avatar": {
+        "type": "object",
+        "required": [
+          "width",
+          "height",
+          "rgba_base64"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 96
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 96
+          },
+          "rgba_base64": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 49152
+          }
+        }
+      },
+      "AvatarResult": {
+        "type": "object",
+        "required": [
+          "avatar"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "avatar": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "width",
+              "height",
+              "rgba_base64"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 96
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 96
+              },
+              "rgba_base64": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 49152
+              }
+            }
+          }
+        }
       }
     }
   }

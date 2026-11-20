@@ -1,0 +1,21 @@
+Test project /home/hostsjim/Projects/Elec376_F26_group4-team-integration/build/backend
+    Start 1: transaction_validation
+1/8 Test #1: transaction_validation ...........   Passed    0.00 sec
+    Start 2: transaction_repository
+2/8 Test #2: transaction_repository ...........   Passed    1.01 sec
+    Start 3: sqlite_connection
+3/8 Test #3: sqlite_connection ................   Passed    0.00 sec
+    Start 4: team_repository
+4/8 Test #4: team_repository ..................   Passed    0.00 sec
+    Start 5: repository_tests
+5/8 Test #5: repository_tests .................   Passed    0.01 sec
+    Start 6: goal_rules
+6/8 Test #6: goal_rules .......................   Passed    0.00 sec
+    Start 7: database_deployment
+7/8 Test #7: database_deployment ..............   Passed    0.05 sec
+    Start 8: management_http
+8/8 Test #8: management_http ..................   Passed    5.41 sec
+
+100% tests passed out of 8
+
+Total Test time (real) =   6.50 sec

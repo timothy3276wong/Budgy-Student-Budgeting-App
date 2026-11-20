@@ -5,6 +5,8 @@
 #include <QWidget>
 #include <QString>
 #include <QPixmap>
+#include <QImage>
+#include <QJsonValue>
 
 class QLabel;
 class QPushButton;
@@ -19,6 +21,8 @@ public:
                         const QString &email);
 
     QPixmap profilePicture() const;
+    // Same upload path as the file chooser; useful to Qt callers and tests.
+    void setProfilePicture(const QImage& picture);
 
 signals:
     void profilePictureChanged(const QPixmap &picture);
@@ -27,15 +31,25 @@ signals:
 private slots:
     void showAccountDetails();
     void uploadProfilePicture();
+    void removeProfilePicture();
 
 private:
     void setupUI();
     void updateAvatar();
-    void saveProfilePicture();
     void loadProfilePicture();
+    void applyAvatar(const QJsonValue& value);
+    void setBusy(bool value);
+    void showEvent(QShowEvent* event) override;
+    unsigned epoch = 0;
+    unsigned requestSequence = 0;
+    bool busy = false;
+    bool skipNextLoad = false;
+    QLabel* backendStatus = nullptr;
+    QPushButton* uploadButton = nullptr;
+    QPushButton* removeButton = nullptr;
 
-    QString username = "Student Account";
-    QString email = "Not connected yet";
+    QString username;
+    QString email;
 
     QPixmap avatarPixmap;
 

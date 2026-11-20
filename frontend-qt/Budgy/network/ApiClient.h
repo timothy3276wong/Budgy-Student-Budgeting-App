@@ -18,6 +18,8 @@ struct TransactionDraft {
     std::optional<qint64> categoryId;
 };
 
+struct AvatarDraft { int width,height; QByteArray rgba; };
+
 struct DebtDraft { QString friendName,note; QDate date; qint64 amountCents; };
 
 struct GoalDraft { int type; qint64 targetCents; QDate targetDate; std::optional<qint64> categoryId; };
@@ -75,6 +77,9 @@ public:
     void listDebts(int limit,int offset,QObject* context,Callback callback);
     void createDebt(const DebtDraft& draft,QObject* context,Callback callback);
     void deleteDebt(qint64 id,QObject* context,Callback callback);
+    void getAvatar(QObject* context,Callback callback);
+    void setAvatar(const AvatarDraft& draft,QObject* context,Callback callback);
+    void deleteAvatar(QObject* context,Callback callback);
     QString email() const {return email_;}
     bool authenticated() const {return !token_.isEmpty();}
     QString username() const {return username_;}

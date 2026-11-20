@@ -166,3 +166,49 @@ assertions across all 36 contract operations, 9 client-fixture passes, 6 Wrapped
 fixture passes and 5 full Qt widget-suite passes (Qt counts include setup/cleanup).
 Tests use local disposable data; public verification creates no cloud accounts or
 records. The actual Qt App builds on Linux. Windows runtime remains unverified.
+
+## Account data storage audit — November 20
+
+Audited the active `frontend-qt/Budgy/Budgy.pro` sources. The only remaining local
+account-data write was ProfileMenu's shared `profile_picture.png` and QSettings
+path. It has been replaced by authenticated GET/PUT/DELETE `/api/profile/avatar`
+and an additive `auth_avatars` SQLite table, advancing the contract to 0.6.0.
+The UI normalizes images to at most 96×96 RGBA pixels. The C++ server checks
+canonical base64, dimensions and exact byte count; no server image decoder, file
+paths or external image URLs are needed. The existing 64KiB proxy limit suffices.
+
+| Account data | Server database source |
+|---|---|
+| Username, email, roles, password hashes | auth_users, auth_profiles |
+| Session verification | auth_sessions (token hashes only) |
+| Transactions and category assignment | transactions, categories, finance_category_owners |
+| Monthly/category budgets | finance_budgets, finance_category_limits |
+| Goals, savings progress and deadlines | finance_goals |
+| Courses, fees, funding and academic years | student_plans (saved explicitly with revision) |
+| Friend labels, debt amounts, notes and dates | friend_debts |
+| Profile picture | auth_avatars |
+| Dashboard and Wrapped | Derived from the persisted records above, not duplicated local stores |
+
+In-memory UI selections, unsaved form edits and decoded display images are
+transient. Client session tokens stay only in memory. Resource QFile reads load
+packaged styles, not account data. Existing old avatar/debt files have no reliable
+owner and are neither read nor automatically uploaded. Historical standalone
+client sources are not included in the active Qt project.
+
+Verification includes actual profile save, another independent client reading the
+same picture, relogin, account switching, deletion, failed writes and delayed old
+account replies. HTTP checks directly verify synthetic avatar rows in SQLite and
+persistence after server restart. Existing business-data persistence and owner
+checks remain covered by the full HTTP and Qt suites.
+
+Deployment: `/opt/budgy-management/releases/20261120-profile-db` is active. A
+consistent pre-update backup was created; private-snapshot startup preserved row
+counts in every existing application table, then added auth_avatars. The real
+server contains every required account-data table and passes quick_check. Public
+HTTPS matches OpenAPI 0.6.0 / 39 operations and rejects anonymous avatar reads.
+All seven existing services remain active. No proxy changes were necessary.
+
+Verification: local/native CTest 8/8, 223 real HTTP assertions across 39 contract
+operations, general client fixtures 9 passes, Wrapped fixtures 6, profile fixtures
+5, full actual Qt widget suite 6 (Qt counts include setup/cleanup). No synthetic
+accounts or pictures were uploaded to the live service during validation.

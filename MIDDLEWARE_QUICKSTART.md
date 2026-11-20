@@ -36,6 +36,7 @@ Call after login. `2450` means $24.50 owed to you; negative means you owe them.
 | Goals | `listGoals`, `createGoal`, `updateGoal` |
 | Student Hub | `getStudentHub`, `saveStudentHub` |
 | Friends & Debts | `listDebts`, `createDebt`, `deleteDebt` |
+| Profile picture | `getAvatar`, `setAvatar`, `deleteAvatar` |
 | Budget Wrapped | `getWrapped("2026-10", context, callback)` |
 
 Student Hub: keep the `revision` from GET and send it with your next save. A
@@ -54,3 +55,7 @@ Breun; add a validated server operation and named client method together.
 
 Wrapped shows last month until this month’s final day, then shows this month.
 Prepare expenses in that month when rehearsing. Refresh reads saved server data.
+
+Profile pictures are now stored per account in the server database. The app resizes
+uploads to at most 96×96 RGBA pixels. Existing ownerless local pictures are not
+automatically imported; select the image again while signed in.

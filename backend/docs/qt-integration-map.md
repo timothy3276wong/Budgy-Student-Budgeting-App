@@ -5,7 +5,7 @@ shared `ApiClient`; teammates do not need a local database or SSH credentials.
 
 | Team module | Server connection |
 |---|---|
-| Login / registration / profile | Persistent accounts and revocable sessions; username/email from the signed-in account |
+| Login / registration / profile | Persistent accounts and revocable sessions; username/email and profile picture from the signed-in account |
 | Transactions | Main's row/modal UI; list/create/category PATCH with server category IDs |
 | Dashboard | Recorded transaction totals, recent debts and Student Hub totals |
 | Budget & Goals | Category/month limits, persisted savings goals and transaction-based spending progress |
@@ -25,3 +25,7 @@ runner exercise owner isolation and month boundaries; Qt SprintSmoke exercises
 actual forms. WrappedPageTest additionally controls delayed/error replies and
 account changes. Windows runtime still needs a Windows teammate's verification.
 The `/budgy/` management instance remains separate from `/budgy-debug/`.
+
+ProfileMenu now reads/writes `auth_avatars` through the shared client. It no longer
+uses QSettings, AppDataLocation or profile_picture.png. Only static stylesheets
+are read from application resources; image selection is an explicit input action.

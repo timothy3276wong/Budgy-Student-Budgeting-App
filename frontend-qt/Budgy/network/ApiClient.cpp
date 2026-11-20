@@ -42,7 +42,7 @@ void ApiClient::requestDetailed(const QByteArray& method,const QString& path,con
         reject("Unsupported HTTP method.");return;
     }
     const auto payload=method=="GET" ? QByteArray() : QJsonDocument(body).toJson(QJsonDocument::Compact);
-    const auto maxBody=relative.path()=="api/student-hub" ? 65536 : 8192;
+    const auto maxBody=(relative.path()=="api/student-hub" || relative.path()=="api/profile/avatar") ? 65536 : 8192;
     if(payload.size()>maxBody) {reject(QString("Request exceeds the %1-byte limit.").arg(maxBody));return;}
     QNetworkRequest req(base_.resolved(relative));
     req.setTransferTimeout(15000);
@@ -154,3 +154,9 @@ void ApiClient::createDebt(const DebtDraft& draft,QObject* context,Callback call
 void ApiClient::deleteDebt(qint64 id,QObject* context,Callback callback){request("DELETE",QString("api/debts/%1").arg(id),{},context,std::move(callback));}
 
 void ApiClient::saveStudentHubDetailed(const QJsonArray& years,qint64 revision,QObject* context,DetailedCallback callback){requestDetailed("PUT","api/student-hub",{{"years",years},{"revision",revision}},context,std::move(callback));}
+
+void ApiClient::getAvatar(QObject* context,Callback callback){request("GET","api/profile/avatar",{},context,std::move(callback));}
+void ApiClient::setAvatar(const AvatarDraft& draft,QObject* context,Callback callback){
+    request("PUT","api/profile/avatar",{{"width",draft.width},{"height",draft.height},{"rgba_base64",QString::fromLatin1(draft.rgba.toBase64())}},context,std::move(callback));
+}
+void ApiClient::deleteAvatar(QObject* context,Callback callback){request("DELETE","api/profile/avatar",{},context,std::move(callback));}

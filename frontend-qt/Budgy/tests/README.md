@@ -42,3 +42,13 @@ QT_QPA_PLATFORM=offscreen ./BudgetWrappedTest
 The commands start at the repository root. `SprintSmoke.pro` also exercises the
 real Wrapped page against the local C++ service: expense cents, correct month,
 Refresh, updates, no configured limits and two-account isolation.
+
+## Profile storage
+
+`../ProfilePageTest.pro` uses local HTTP fixtures to exercise delayed replies
+across account switches, failed saves and session expiry. Build/run it like the
+Wrapped fixture target, using `build/profile-tests` and `ProfilePageTest`.
+`SprintSmoke.pro` also saves a picture through the actual ProfileMenu upload path,
+reads it from a second ApiClient, signs in again, switches accounts and removes it.
+The HTTP acceptance suite verifies raw pixels in SQLite and after server restart.
+The application does not load or save an avatar via QSettings or local AppData.

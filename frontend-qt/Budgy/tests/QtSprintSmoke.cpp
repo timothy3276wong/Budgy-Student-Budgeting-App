@@ -23,6 +23,7 @@
 #include "../pages/StudentHub.h"
 #include "../pages/FriendsDebt.h"
 #include "../pages/BudgetWrapped.h"
+#include "../components/ProfileMenu.h"
 
 class QtSprintSmoke:public QObject {
     Q_OBJECT
@@ -282,6 +283,36 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(text().contains("No spending recorded"),20000);QVERIFY(!text().contains("Wrapped test merchant"));
         api->logout();
         qInfo("PASS: Wrapped real backend, signed cents, correct month, refresh, updates, no-limit wording and account isolation.");
+    }
+
+    void serverProfilePicture(){
+        auto* api=ApiClient::instance();const auto suffix=QUuid::createUuid().toString(QUuid::Id128).left(12);
+        const auto alice="avatar_alice_"+suffix,bob="avatar_bob_"+suffix,password="Synthetic-only-"+suffix;
+        bool done=false;QString failure;QJsonValue result;
+        auto finished=[&](const QJsonValue& value,const QString& error){result=value;failure=error;done=true;};
+        for(const auto& user:{alice,bob}){done=false;api->registerAccount(user,password,"",this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());}
+        ProfileMenu menu;
+        auto* status=menu.findChild<QLabel*>("profileBackendStatus");QVERIFY(status);
+        done=false;api->login(alice,password,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(status->text(),QString("Profile loaded from server"),20000);QVERIFY(menu.profilePicture().isNull());
+        QImage red(16,16,QImage::Format_RGBA8888);red.fill(QColor(Qt::red));menu.setProfilePicture(red);
+        QTRY_COMPARE_WITH_TIMEOUT(status->text(),QString("Profile picture saved on server"),20000);QVERIFY(!menu.profilePicture().isNull());
+        QCOMPARE(menu.profilePicture().toImage().pixelColor(0,0),QColor(Qt::red));
+        done=false;api->getAvatar(this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());const auto saved=result;
+        QCOMPARE(saved.toObject()["avatar"].toObject()["width"].toInt(),96);
+        // A separate client has no local picture/settings to rely on.
+        ApiClient secondDevice;done=false;secondDevice.login(alice,password,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        done=false;secondDevice.getAvatar(this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());QCOMPARE(result,saved);
+        api->logout();QVERIFY(menu.profilePicture().isNull());
+        done=false;api->login(bob,password,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(status->text(),QString("Profile loaded from server"),20000);QVERIFY(menu.profilePicture().isNull());
+        api->logout();done=false;api->login(alice,password,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(status->text(),QString("Profile loaded from server"),20000);QVERIFY(!menu.profilePicture().isNull());
+        QCOMPARE(menu.profilePicture().toImage().pixelColor(0,0),QColor(Qt::red));
+        QMetaObject::invokeMethod(&menu,"removeProfilePicture");QTRY_COMPARE_WITH_TIMEOUT(status->text(),QString("Profile picture removed on server"),20000);QVERIFY(menu.profilePicture().isNull());
+        done=false;secondDevice.getAvatar(this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());QVERIFY(result.toObject()["avatar"].isNull());
+        secondDevice.logout();api->logout();
+        qInfo("PASS: actual profile upload path, server readback, separate client, relogin, account isolation and deletion; no local avatar files.");
     }
 
 };

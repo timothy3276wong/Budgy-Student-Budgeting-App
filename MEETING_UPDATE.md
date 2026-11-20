@@ -18,3 +18,10 @@ expenses in the matching month when rehearsing.
 Source contributions: Yash authored the Wrapped UI; Timothy authored its monthly
 query/API connection. Breun handled shared-server integration, account-state fixes,
 validation and deployment. No Windows runtime validation is claimed.
+
+Database audit follow-up: I checked all active pages' persistence. The remaining
+local-only account item was the profile picture. It now saves per account in
+server SQLite; relogin, a separate client, restart persistence, account isolation
+and deletion are tested. Existing financial and student data were already stored
+server-side. Dashboards/Wrapped calculate from those records. Only unsaved form
+input, current UI state and in-memory session tokens remain transient on the client.
