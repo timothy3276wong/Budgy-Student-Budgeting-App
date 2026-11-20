@@ -1,4 +1,5 @@
 #include "BudgetWrapped.h"
+#include "../network/ApiClient.h"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -14,6 +15,7 @@
 #include <QList>
 #include <QJsonArray>
 #include <QJsonValue>
+#include <QShowEvent>
 #include <algorithm>
 
 
@@ -22,17 +24,23 @@
 WrappedData WrappedData::fromJson(const QJsonObject &json)
 {
     WrappedData result;
+    // The backend sends money as integer cents (GET /api/wrapped)
     result.year = json["year"].toInt();
     result.month = json["month"].toInt();
-    result.monthlyBudget = json["monthlyBudget"].toDouble();
+    result.monthlyBudget = json["monthly_budget_cents"].toInteger() / 100.0;
+
+    // The backend stores no colours, so categories get one from this palette
+    static const QStringList palette = {
+        "#6b7cf6", "#ff6fae", "#fdab5c", "#e46ef5", "#34c38f", "#4fc3f7", "#f4d35e"
+    };
 
     const QJsonArray categories = json["categories"].toArray();
     for (const QJsonValue &value : categories) {
         const QJsonObject c = value.toObject();
         result.categories.append({
             c["name"].toString(),
-            c["limit"].toDouble(),
-            c["color"].toString()
+            c["limit_cents"].toInteger() / 100.0,
+            palette[result.categories.size() % palette.size()]
         });
     }
 
@@ -42,7 +50,7 @@ WrappedData WrappedData::fromJson(const QJsonObject &json)
         result.transactions.append({
             t["merchant"].toString(),
             t["category"].toString(),
-            t["amount"].toDouble(),
+            t["amount_cents"].toInteger() / 100.0,
             QDate::fromString(t["date"].toString(), Qt::ISODate)
         });
     }
@@ -68,61 +76,58 @@ BudgetWrapped::BudgetWrapped(QWidget *parent)
 {
     setObjectName("budgetWrappedPage");
 
-    loadSampleData();
+    const QDate month = wrappedMonth();
+    data.year = month.year();
+    data.month = month.month();
+
     stats = computeStats();
     setupUI();
+
+    connect(this, &BudgetWrapped::refreshRequested, this, &BudgetWrapped::load);
+}
+
+// Reload every time the page is opened, so new transactions show up
+void BudgetWrapped::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    const QDate month = wrappedMonth();
+    load(month.year(), month.month());
+}
+
+void BudgetWrapped::load(int year, int month)
+{
+    if (!ApiClient::instance()->authenticated())
+        return;
+
+    const int request = ++pendingRequest;
+    const QString key = QString("%1-%2").arg(year, 4, 10, QChar('0'))
+                                        .arg(month, 2, 10, QChar('0'));
+
+    ApiClient::instance()->getWrapped(key, this,
+        [this, request](const QJsonValue &value, const QString &error) {
+            if (request != pendingRequest)
+                return;                        // a newer request is in flight
+
+            if (!error.isEmpty()) {
+                loadError = error;
+                currentSlide = 0;
+                refreshUI();
+                return;
+            }
+
+            setWrappedData(WrappedData::fromJson(value.toObject()));
+        });
 }
 
 void BudgetWrapped::setWrappedData(const WrappedData &newData)
 {
     data = newData;
+    loaded = true;
+    loadError.clear();
     stats = computeStats();
     currentSlide = 0;
     refreshUI();
 }
-
-// Sample data for now. The backend will replace this via setWrappedData().
-void BudgetWrapped::loadSampleData()
-{
-    const QDate month = wrappedMonth();
-    data.year = month.year();
-    data.month = month.month();
-    data.monthlyBudget = 2000.0;
-
-    data.categories = {
-        {"Rent and Housing", 850.0, "#6b7cf6"},
-        {"Groceries",        300.0, "#ff6fae"},
-        {"Utilities",        100.0, "#fdab5c"},
-        {"Entertainment",    100.0, "#e46ef5"},
-        {"Food & Drink",     120.0, "#34c38f"}
-    };
-
-    auto on = [this](int day) { return QDate(data.year, data.month, day); };
-
-    data.transactions = {
-        {"Campus Housing",     "Rent and Housing", 850.00, on(1)},
-        {"Metro",              "Groceries",         64.35, on(3)},
-        {"Tim Hortons",        "Food & Drink",       4.85, on(4)},
-        {"Cineplex",           "Entertainment",     18.99, on(6)},
-        {"Tim Hortons",        "Food & Drink",       3.25, on(7)},
-        {"Tim Hortons",        "Food & Drink",       6.10, on(9)},
-        {"Food Basics",        "Groceries",         48.20, on(10)},
-        {"Tim Hortons",        "Food & Drink",       2.15, on(11)},
-        {"Steam",              "Entertainment",     39.99, on(12)},
-        {"Uber Eats",          "Food & Drink",      32.50, on(13)},
-        {"Tim Hortons",        "Food & Drink",       4.85, on(14)},
-        {"Utilities Kingston", "Utilities",         62.40, on(15)},
-        {"Metro",              "Groceries",         71.90, on(17)},
-        {"Tim Hortons",        "Food & Drink",       7.40, on(18)},
-        {"Ticketmaster",       "Entertainment",     89.00, on(20)},
-        {"Tim Hortons",        "Food & Drink",       3.25, on(21)},
-        {"Freshii",            "Food & Drink",      14.75, on(22)},
-        {"Metro",              "Groceries",         55.10, on(24)},
-        {"Tim Hortons",        "Food & Drink",       4.85, on(25)},
-        {"Tim Hortons",        "Food & Drink",       2.15, on(28)}
-    };
-}
-
 
 // stat from the raw transactions
 BudgetWrapped::WrappedStats BudgetWrapped::computeStats() const
@@ -328,6 +333,22 @@ void BudgetWrapped::buildSlides()
     auto plural = [](int n, const QString &one, const QString &many) {
         return n == 1 ? one : many;
     };
+
+    if (!loadError.isEmpty()) {
+        slides->addWidget(createSlide(
+            "over", "Budgy Wrapped",
+            "Couldn't load your Wrapped",
+            loadError + " Hit Refresh to try again."));
+        return;
+    }
+
+    if (!loaded) {
+        slides->addWidget(createSlide(
+            "1", "Budgy Wrapped",
+            QString("Loading your %1 Wrapped...").arg(month),
+            "Hang tight while we add up your month."));
+        return;
+    }
 
     // Nothing to show yet
     if (!stats.hasTransactions) {

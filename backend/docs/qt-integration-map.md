@@ -12,7 +12,8 @@ Fetching the university GitLab currently fails for missing credentials; this is 
 | Dashboard (Anna's merged refactor) | Sample metrics, donut, recent transactions, section navigation | Owner-scoped server aggregates and recent transactions; monthly expense/income; recorded net balance |
 | BudgetGoals | Sample category spending/limits; three disabled buttons | Add category; edit monthly/category limits; select month; spending computed from transactions |
 | ProfileMenu | Placeholder account identity; local avatar | Authenticated username and role; logout; avatar remains local-only |
-| StudentHub / FriendsDebt / BudgetWrapped | Empty constructor and TODO | Still unimplemented; no fictitious API or sample data |
+| StudentHub / FriendsDebt | Empty constructor and TODO | Still unimplemented; no fictitious API or sample data |
+| BudgetWrapped | `getWrapped` on show and on Refresh | `GET /api/wrapped?month=YYYY-MM`: monthly budget, category limits, that month's expenses (positive cents) |
 
 The React folder is not the active Qt integration target. `/budgy-debug/` is an auxiliary API lab, not the frontend team's Qt work.
 

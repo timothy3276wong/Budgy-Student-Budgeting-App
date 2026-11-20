@@ -576,6 +576,13 @@ int main(int argc, char **argv) {
             return crow::response(204);
           });
         });
+    CROW_ROUTE(app, "/api/wrapped")([&](const crow::request &req) {
+      return authResponse([&] {
+        const auto *month = req.url_params.get("month");
+        return crow::response(budgy::finance::Store(database).wrapped(
+            app.get_context<Guard>(req).user, month ? month : ""));
+      });
+    });
     CROW_ROUTE(app, "/api/goals")
         .methods(crow::HTTPMethod::GET,
                  crow::HTTPMethod::POST)([&](const crow::request &req) {

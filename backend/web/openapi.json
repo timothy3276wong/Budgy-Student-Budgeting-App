@@ -975,6 +975,62 @@
         }
       }
     },
+    "/api/wrapped": {
+      "get": {
+        "operationId": "getWrapped",
+        "summary": "getWrapped",
+        "description": "Budget Wrapped for one month: the account's monthly budget, every owned category with that month's limit, and that month's expenses (positive cents, oldest first). Income is excluded.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Include this ID when reporting a failure."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wrapped"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. 400 invalid input; 401 sign-in required; 403 forbidden; 404 missing/inaccessible; 409 duplicate; 413 oversized; 429 auth rate limit; 500/503 service error. See error field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "description": "YYYY-MM; year 0000 is invalid."
+            }
+          }
+        ]
+      }
+    },
     "/api/admin/users": {
       "get": {
         "operationId": "listUsers",
@@ -3103,6 +3159,80 @@
             }
           }
         }
+      },
+      "Wrapped": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "year": {
+            "type": "integer"
+          },
+          "month": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "monthly_budget_cents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "limit_cents": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              },
+              "required": [
+                "name",
+                "limit_cents"
+              ]
+            }
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "merchant": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "amount_cents": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "required": [
+                "merchant",
+                "category",
+                "amount_cents",
+                "date"
+              ]
+            }
+          }
+        },
+        "required": [
+          "year",
+          "month",
+          "monthly_budget_cents",
+          "categories",
+          "transactions"
+        ]
       }
     }
   }

@@ -39,7 +39,7 @@ Backend: configure CMake with `BUDGY_BUILD_MANAGEMENT=ON`, Crow and standalone A
 - Qt `SprintSmoke.pro`: exercises the actual Add Category, Edit Budget, Create Goal and Edit Goal dialogs, transactions, login/logout and account isolation.
 - Qt `ApiClientTest.pro`: local fixtures check credential destination restrictions and invalid/network/server responses without cloud writes.
 
-Student Hub, Friends & Debts and Budget Wrapped were still empty in the November 10 downloaded Qt sources. On November 16, remote main `7af8a28` has new Student Hub and Friends & Debts implementations; those newer pages were subsequently adapted in this branch (see the additional page adapters section below). See [meeting notes](../../MEETING_UPDATE.md) for the persistence and merge decisions. Budget Wrapped is still a placeholder. This integration does not certify production security or implement arbitrary remote code execution.
+Student Hub, Friends & Debts and Budget Wrapped were still empty in the November 10 downloaded Qt sources. On November 16, remote main `7af8a28` has new Student Hub and Friends & Debts implementations; those newer pages were subsequently adapted in this branch (see the additional page adapters section below). See [meeting notes](../../MEETING_UPDATE.md) for the persistence and merge decisions. Budget Wrapped now loads from `GET /api/wrapped`. This integration does not certify production security or implement arbitrary remote code execution.
 
 ## Current deployment
 
@@ -91,7 +91,7 @@ Dashboard API behavior is retained rather than overwritten with main's local UI.
 The OpenAPI contract is now 0.4.0 with 35 operations. Local real-HTTP coverage now
 has 188 counted assertions plus the concurrent save race. Widget checks include
 both new teammate forms, conflict handling, invalid-input recovery and account
-switching. Budget Wrapped remains a placeholder. Windows runtime is unverified.
+switching. Budget Wrapped loads from `GET /api/wrapped`. Windows runtime is unverified.
 
 ### Deployment and verification
 

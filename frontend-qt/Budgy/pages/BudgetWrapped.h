@@ -12,6 +12,7 @@ class QVBoxLayout;
 class QStackedWidget;
 class QPushButton;
 class QLabel;
+class QShowEvent;
 
 
 struct WrappedTransaction
@@ -53,9 +54,15 @@ public:
     // Which month the Wrapped should show on a given day
     static QDate wrappedMonth(const QDate &today = QDate::currentDate());
 
+    // Fetch a month's Wrapped from the backend and redraw
+    void load(int year, int month);
+
 signals:
     // Emitted when the user clicks Refresh
     void refreshRequested(int year, int month);
+
+protected:
+    void showEvent(QShowEvent *event) override;
 
 private:
     struct CategoryTotal
@@ -91,6 +98,9 @@ private:
     WrappedData data;
     WrappedStats stats;
     int currentSlide = 0;
+    bool loaded = false;        // true once the backend has answered
+    QString loadError;          // last load failure, shown as a slide
+    int pendingRequest = 0;     // ignore replies from older requests
 
     QVBoxLayout *mainLayout = nullptr;
     QWidget *content = nullptr;
@@ -99,7 +109,6 @@ private:
     QPushButton *nextButton = nullptr;
     QVector<QLabel *> dots;
 
-    void loadSampleData();
     WrappedStats computeStats() const;
 
     void setupUI();

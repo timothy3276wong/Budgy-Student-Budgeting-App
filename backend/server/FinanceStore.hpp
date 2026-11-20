@@ -253,5 +253,56 @@ public:
     out["recent_transactions"] = std::move(transactions);
     return out;
   }
+  // Budget Wrapped: one month's expenses plus the limits they are judged
+  // against. Expenses are stored negative; they are returned positive.
+  crow::json::wvalue wrapped(const std::string &user,
+                             const std::string &month) {
+    validateMonth(month);
+    // One read snapshot so the budget, limits and rows agree.
+    checkSqlite(sqlite3_exec(db(), "BEGIN", nullptr, nullptr, nullptr));
+    crow::json::wvalue out;
+    out["year"] = std::stoi(month.substr(0, 4));
+    out["month"] = std::stoi(month.substr(5, 2));
+    Statement budget(
+        db(),
+        "SELECT limit_cents FROM finance_budgets WHERE username=? AND month=?");
+    budget.bind(1, user);
+    budget.bind(2, month);
+    out["monthly_budget_cents"] = budget.next() ? budget.integer(0) : 0;
+    Statement categories(
+        db(), "SELECT c.name,COALESCE(l.limit_cents,0) FROM categories c "
+              "JOIN finance_category_owners o ON o.category_id=c.id "
+              "LEFT JOIN finance_category_limits l ON l.category_id=c.id AND "
+              "l.month=? WHERE o.username=? ORDER BY c.id");
+    categories.bind(1, month);
+    categories.bind(2, user);
+    crow::json::wvalue::list categoryRows;
+    while (categories.next()) {
+      crow::json::wvalue row;
+      row["name"] = categories.text(0);
+      row["limit_cents"] = categories.integer(1);
+      categoryRows.push_back(std::move(row));
+    }
+    out["categories"] = std::move(categoryRows);
+    Statement expenses(
+        db(), "SELECT t.name,COALESCE(c.name,'Uncategorized'),-t.amount_cents,"
+              "t.date FROM transactions t LEFT JOIN categories c ON "
+              "c.id=t.category_id WHERE t.user_id=? AND substr(t.date,1,7)=? "
+              "AND t.amount_cents<0 ORDER BY t.date,t.id");
+    expenses.bind(1, user);
+    expenses.bind(2, month);
+    crow::json::wvalue::list transactionRows;
+    while (expenses.next()) {
+      crow::json::wvalue row;
+      row["merchant"] = expenses.text(0);
+      row["category"] = expenses.text(1);
+      row["amount_cents"] = expenses.integer(2);
+      row["date"] = expenses.text(3);
+      transactionRows.push_back(std::move(row));
+    }
+    out["transactions"] = std::move(transactionRows);
+    checkSqlite(sqlite3_exec(db(), "COMMIT", nullptr, nullptr, nullptr));
+    return out;
+  }
 };
 } // namespace budgy::finance
