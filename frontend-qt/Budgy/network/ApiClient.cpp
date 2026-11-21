@@ -120,6 +120,9 @@ void ApiClient::getFinance(const QString& month,QObject* context,Callback callba
 void ApiClient::listCategories(QObject* context,Callback callback) {
     request("GET","api/categories",{},context,std::move(callback));
 }
+void ApiClient::getWrapped(const QString& month,QObject* context,Callback callback) {
+    request("GET","api/wrapped?month="+QString::fromLatin1(QUrl::toPercentEncoding(month)),{},context,std::move(callback));
+}
 
 void ApiClient::registerAccount(const QString& username,const QString& password,const QString& email,QObject* context,Callback callback){
     request("POST","api/auth/register",{{"username",username},{"password",password},{"email",email}},context,std::move(callback));

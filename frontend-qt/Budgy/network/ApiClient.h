@@ -58,6 +58,8 @@ public:
     void listTransactions(int limit,int offset,QObject* context,Callback callback);
     void getFinance(const QString& month,QObject* context,Callback callback);
     void listCategories(QObject* context,Callback callback);
+    // Budget Wrapped: one month's budgets plus all of its transactions.
+    void getWrapped(const QString& month,QObject* context,Callback callback);
 
     void registerAccount(const QString& username,const QString& password,const QString& email,QObject* context,Callback callback);
     void verifySession(QObject* context,Callback callback);

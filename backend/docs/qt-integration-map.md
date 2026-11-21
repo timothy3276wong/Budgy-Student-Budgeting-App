@@ -12,7 +12,8 @@ Fetching the university GitLab currently fails for missing credentials; this is 
 | Dashboard (Anna's merged refactor) | Sample metrics, donut, recent transactions, section navigation | Owner-scoped server aggregates and recent transactions; monthly expense/income; recorded net balance |
 | BudgetGoals | Sample category spending/limits; three disabled buttons | Add category; edit monthly/category limits; select month; spending computed from transactions |
 | ProfileMenu | Placeholder account identity; local avatar | Authenticated username and role; logout; avatar remains local-only |
-| StudentHub / FriendsDebt / BudgetWrapped | Empty constructor and TODO | Still unimplemented; no fictitious API or sample data |
+| StudentHub / FriendsDebt | Empty constructor and TODO | Still unimplemented; no fictitious API or sample data |
+| BudgetWrapped | Slide recap built from sample data | `GET /api/wrapped`; Refresh and auto-load on show, sign-in and data changes; loading and error slides |
 
 The React folder is not the active Qt integration target. `/budgy-debug/` is an auxiliary API lab, not the frontend team's Qt work.
 
@@ -27,6 +28,7 @@ All protected endpoints use `Authorization: Bearer <token>`; writes additionally
 - Transaction create/update uses `category_id: null` for Uncategorized, otherwise an ID returned for this account. Foreign IDs return 400. Existing transaction CRUD contract is unchanged.
 - `GET /api/finance?month=YYYY-MM` → `month`, `recorded_balance_cents` (all recorded dates), `income_cents` and `spent_cents` (selected calendar month), `budget_configured`, `budget_cents`, `uncategorized_cents`, `categories: [{id,name,limit_cents,spent_cents}]`, `recent_transactions` (latest five across all dates).
 - `PUT /api/finance` with `{month,limit_cents,category_id:null}` saves the monthly total limit; a category ID saves that category's limit. 204 on success. Nonnegative integer cents, maximum 100000000000. Zero is allowed. Months and categories remain independent.
+- `GET /api/wrapped?month=YYYY-MM` → `month`, `budget_configured`, `budget_cents`, `categories: [{id,name,limit_cents}]`, `transactions: [{id,name,date,amount_cents,category_id,category}]` (every row dated in that month, oldest first, signed cents; Uncategorized has `category_id: null`), `truncated` (true past 10000 rows). Powers Budget Wrapped.
 - Monthly spending counts only negative transactions; income counts positive transactions. Transactions store the user's date without timezone conversion. Net balance is not a bank-account balance.
 - Finances aggregate **all** matching rows, independent of the Transactions screen's current 100-row listing limit.
 - Categories start empty; create them from Budget & Goals. No guessed ownership of legacy categories. No category deletion/rename API yet.

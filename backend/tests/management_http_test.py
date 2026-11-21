@@ -139,6 +139,21 @@ with tempfile.TemporaryDirectory(prefix='budgy-sprint-') as temporary:
         assert other['budget_cents']==0 and other['categories']==[] and other['spent_cents']==2450
         stop();start()
         assert request('/api/finance?month=2026-11')==summary
+        # Budget Wrapped: every row of one month, date order, signed cents, per account.
+        wrapped=request('/api/wrapped?month=2026-11')
+        assert wrapped['budget_cents']==10000 and wrapped['budget_configured'] and not wrapped['truncated']
+        assert wrapped['categories']==[{'id':cat,'name':'Groceries','limit_cents':5000}]
+        assert [(t['name'],t['date'],t['amount_cents'],t['category_id'],t['category']) for t in wrapped['transactions']]==[
+            ('Existing data','2026-11-01',-100,None,'Uncategorized'),
+            ('Updated groceries','2026-11-06',-3200,cat,'Groceries'),
+            ('Pay','2026-11-06',12000,None,'Uncategorized')]
+        assert [t['name'] for t in request('/api/wrapped?month=2026-10')['transactions']]==['Prior month']
+        other=request('/api/wrapped?month=2026-11',user='bob')
+        assert not other['budget_configured'] and other['categories']==[]
+        assert [t['name'] for t in other['transactions']]==['Bob only']
+        for query in ['','?month=2026-13','?month=0000-01','?month=2026-1']:
+            request('/api/wrapped'+query,expected=400)
+        request('/api/wrapped?month=2026-11',user=None,expected=401)
         for row in [income,prior]:request(f"/api/transactions/{row['id']}",'DELETE',expected=204)
         # All downloaded teammate modules: persisted profiles, category PATCH,
         # legacy route compatibility, atomic budgets and Megan's real goal rules.

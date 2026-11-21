@@ -1,4 +1,5 @@
 #include "BudgetWrapped.h"
+#include "../network/ApiClient.h"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -14,25 +15,35 @@
 #include <QList>
 #include <QJsonArray>
 #include <QJsonValue>
+#include <QShowEvent>
 #include <algorithm>
 
 
-// JSON -> WrappedData (used when connecting to the backend)
+// Same palette Budget & Goals hands out to categories
+static const QStringList kCategoryColors = {
+    "#6b7cf6", "#ff6fae", "#fdab5c", "#e46ef5", "#34c38f", "#38bdf8"
+};
+static const QString kUncategorizedColor = "#999999";
 
+
+// JSON from GET api/wrapped -> WrappedData
 WrappedData WrappedData::fromJson(const QJsonObject &json)
 {
     WrappedData result;
-    result.year = json["year"].toInt();
-    result.month = json["month"].toInt();
-    result.monthlyBudget = json["monthlyBudget"].toDouble();
+    const QDate month = QDate::fromString(json["month"].toString() + "-01", Qt::ISODate);
+    result.year = month.year();
+    result.month = month.month();
+    result.budgetConfigured = json["budget_configured"].toBool();
+    result.monthlyBudgetCents = json["budget_cents"].toInteger();
+    result.truncated = json["truncated"].toBool();
 
     const QJsonArray categories = json["categories"].toArray();
     for (const QJsonValue &value : categories) {
         const QJsonObject c = value.toObject();
         result.categories.append({
             c["name"].toString(),
-            c["limit"].toDouble(),
-            c["color"].toString()
+            c["limit_cents"].toInteger(),
+            kCategoryColors[result.categories.size() % kCategoryColors.size()]
         });
     }
 
@@ -40,9 +51,10 @@ WrappedData WrappedData::fromJson(const QJsonObject &json)
     for (const QJsonValue &value : transactions) {
         const QJsonObject t = value.toObject();
         result.transactions.append({
-            t["merchant"].toString(),
+            t["id"].toInteger(),
+            t["name"].toString(),
             t["category"].toString(),
-            t["amount"].toDouble(),
+            t["amount_cents"].toInteger(),
             QDate::fromString(t["date"].toString(), Qt::ISODate)
         });
     }
@@ -68,59 +80,97 @@ BudgetWrapped::BudgetWrapped(QWidget *parent)
 {
     setObjectName("budgetWrappedPage");
 
-    loadSampleData();
-    stats = computeStats();
+    resetToMonth(wrappedMonth(), LoadState::SignedOut);
     setupUI();
+
+    // New account (or signed out): drop the old data, load again when shown
+    connect(ApiClient::instance(), &ApiClient::sessionChanged, this, [this]() {
+        ++requestSerial;
+        needsReload = true;
+        resetToMonth(wrappedMonth(), ApiClient::instance()->authenticated()
+                                         ? LoadState::Loading : LoadState::SignedOut);
+        refreshUI();
+        if (isVisible() && ApiClient::instance()->authenticated())
+            reloadFromServer();
+    });
+
+    // A transaction, category or budget changed somewhere in the app
+    connect(ApiClient::instance(), &ApiClient::dataChanged, this, [this]() {
+        needsReload = true;
+        if (isVisible())
+            reloadFromServer();
+    });
+}
+
+void BudgetWrapped::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+
+    // Also reload when the Wrapped month has rolled over since the last load
+    const QDate month = wrappedMonth();
+    const bool monthChanged = month.year() != data.year || month.month() != data.month;
+
+    if (ApiClient::instance()->authenticated()
+        && (needsReload || monthChanged || state == LoadState::Error))
+        reloadFromServer();
+}
+
+void BudgetWrapped::reloadFromServer()
+{
+    if (!ApiClient::instance()->authenticated()) {
+        resetToMonth(wrappedMonth(), LoadState::SignedOut);
+        refreshUI();
+        return;
+    }
+
+    const QDate month = wrappedMonth();
+    const int serial = ++requestSerial;
+    needsReload = false;
+
+    resetToMonth(month, LoadState::Loading);
+    refreshUI();
+
+    ApiClient::instance()->getWrapped(month.toString("yyyy-MM"), this,
+        [this, serial](const QJsonValue &value, const QString &error) {
+            if (serial != requestSerial)
+                return;                         // a newer request is on its way
+
+            if (!error.isEmpty()) {
+                errorMessage = error;
+                state = LoadState::Error;
+                refreshUI();
+                return;
+            }
+
+            setWrappedData(WrappedData::fromJson(value.toObject()));
+        });
 }
 
 void BudgetWrapped::setWrappedData(const WrappedData &newData)
 {
     data = newData;
     stats = computeStats();
+    state = LoadState::Ready;
+    errorMessage.clear();
     currentSlide = 0;
     refreshUI();
 }
 
-// Sample data for now. The backend will replace this via setWrappedData().
-void BudgetWrapped::loadSampleData()
+// Empty data for a month, shown while loading, on error, or signed out
+void BudgetWrapped::resetToMonth(const QDate &month, LoadState newState)
 {
-    const QDate month = wrappedMonth();
+    data = WrappedData();
     data.year = month.year();
     data.month = month.month();
-    data.monthlyBudget = 2000.0;
+    stats = computeStats();
+    state = newState;
+    errorMessage.clear();
+    currentSlide = 0;
+}
 
-    data.categories = {
-        {"Rent and Housing", 850.0, "#6b7cf6"},
-        {"Groceries",        300.0, "#ff6fae"},
-        {"Utilities",        100.0, "#fdab5c"},
-        {"Entertainment",    100.0, "#e46ef5"},
-        {"Food & Drink",     120.0, "#34c38f"}
-    };
-
-    auto on = [this](int day) { return QDate(data.year, data.month, day); };
-
-    data.transactions = {
-        {"Campus Housing",     "Rent and Housing", 850.00, on(1)},
-        {"Metro",              "Groceries",         64.35, on(3)},
-        {"Tim Hortons",        "Food & Drink",       4.85, on(4)},
-        {"Cineplex",           "Entertainment",     18.99, on(6)},
-        {"Tim Hortons",        "Food & Drink",       3.25, on(7)},
-        {"Tim Hortons",        "Food & Drink",       6.10, on(9)},
-        {"Food Basics",        "Groceries",         48.20, on(10)},
-        {"Tim Hortons",        "Food & Drink",       2.15, on(11)},
-        {"Steam",              "Entertainment",     39.99, on(12)},
-        {"Uber Eats",          "Food & Drink",      32.50, on(13)},
-        {"Tim Hortons",        "Food & Drink",       4.85, on(14)},
-        {"Utilities Kingston", "Utilities",         62.40, on(15)},
-        {"Metro",              "Groceries",         71.90, on(17)},
-        {"Tim Hortons",        "Food & Drink",       7.40, on(18)},
-        {"Ticketmaster",       "Entertainment",     89.00, on(20)},
-        {"Tim Hortons",        "Food & Drink",       3.25, on(21)},
-        {"Freshii",            "Food & Drink",      14.75, on(22)},
-        {"Metro",              "Groceries",         55.10, on(24)},
-        {"Tim Hortons",        "Food & Drink",       4.85, on(25)},
-        {"Tim Hortons",        "Food & Drink",       2.15, on(28)}
-    };
+bool BudgetWrapped::hasMonthlyBudget() const
+{
+    return data.budgetConfigured && data.monthlyBudgetCents > 0;
 }
 
 
@@ -128,67 +178,75 @@ void BudgetWrapped::loadSampleData()
 BudgetWrapped::WrappedStats BudgetWrapped::computeStats() const
 {
     WrappedStats s;
-    s.transactionCount = data.transactions.size();
-    s.hasTransactions = !data.transactions.isEmpty();
 
-    QMap<QString, double> spentByCategory;
+    QMap<QString, qint64> spentByCategory;
     QMap<QString, MerchantTotal> byMerchant;
 
-    for (int i = 0; i < data.transactions.size(); ++i) {
-        const WrappedTransaction &t = data.transactions[i];
+    for (const WrappedTransaction &t : data.transactions) {
+        const qint64 spent = t.spentCents();
+        if (spent <= 0)
+            continue;                            // income and refunds aren't spending
 
-        s.totalSpent += t.amount;
-        spentByCategory[t.category] += t.amount;
+        const bool first = s.transactionCount == 0;
+        s.transactionCount += 1;
+        s.totalSpentCents += spent;
+        spentByCategory[t.category] += spent;
 
         MerchantTotal &m = byMerchant[t.merchant];
         m.name = t.merchant;
-        m.spent += t.amount;
+        m.spentCents += spent;
         m.visits += 1;
 
-        if (i == 0 || t.amount > s.mostExpensive.amount)
+        if (first || spent > s.mostExpensive.spentCents())
             s.mostExpensive = t;
-        if (i == 0 || t.amount < s.leastExpensive.amount)
+        if (first || spent < s.leastExpensive.spentCents())
             s.leastExpensive = t;
     }
+    s.hasTransactions = s.transactionCount > 0;
 
     // Category totals, matched with their Budget & Goals limits
     for (auto it = spentByCategory.cbegin(); it != spentByCategory.cend(); ++it) {
         CategoryTotal c;
         c.name = it.key();
-        c.spent = it.value();
-        c.color = "#9aa0ff";   // fallback colour
+        c.spentCents = it.value();
+        c.color = kUncategorizedColor;
 
         for (const WrappedCategoryBudget &budget : data.categories) {
             if (budget.name == c.name) {
-                c.limit = budget.limit;
+                c.limitCents = budget.limitCents;
                 c.color = budget.color;
                 break;
             }
         }
 
         s.topCategories.append(c);
-        if (c.limit > 0.0 && c.spent > c.limit)
+        if (c.limitCents > 0 && c.spentCents > c.limitCents)
             s.overLimit.append(c);
     }
 
     std::sort(s.topCategories.begin(), s.topCategories.end(),
-              [](const CategoryTotal &a, const CategoryTotal &b) { return a.spent > b.spent; });
+              [](const CategoryTotal &a, const CategoryTotal &b) { return a.spentCents > b.spentCents; });
 
     for (const MerchantTotal &m : byMerchant) {
-        if (m.spent > s.topMerchant.spent)
+        if (m.spentCents > s.topMerchant.spentCents)
             s.topMerchant = m;
         if (m.visits > s.mostVisited.visits)
             s.mostVisited = m;
     }
 
-    s.overMonthlyBudget = data.monthlyBudget > 0.0 && s.totalSpent > data.monthlyBudget;
+    s.overMonthlyBudget = hasMonthlyBudget() && s.totalSpentCents > data.monthlyBudgetCents;
     return s;
 }
 
-QString BudgetWrapped::formatCurrency(double amount) const
+// Integer cents -> "$1,234.56" without going through floating point
+QString BudgetWrapped::formatCurrency(qint64 cents) const
 {
     QLocale locale(QLocale::English, QLocale::UnitedStates);
-    return "$" + locale.toString(amount, 'f', 2);
+    const QString sign = cents < 0 ? "-" : "";
+    const qint64 absolute = cents < 0 ? -cents : cents;
+    return QString("%1$%2.%3")
+        .arg(sign, locale.toString(absolute / 100))
+        .arg(absolute % 100, 2, 10, QChar('0'));
 }
 
 QString BudgetWrapped::monthName() const
@@ -235,11 +293,10 @@ void BudgetWrapped::refreshUI()
     refreshButton->setObjectName("bwRefreshButton");
     refreshButton->setCursor(Qt::PointingHandCursor);
     refreshButton->setToolTip("Get the latest data for this month");
-    connect(refreshButton, &QPushButton::clicked, this, [this]() {
-        // BACKEND: connect to refreshRequested(), fetch the data,
-        // then call setWrappedData(WrappedData::fromJson(...)).
-        emit refreshRequested(data.year, data.month);
-    });
+    refreshButton->setEnabled(state != LoadState::Loading && state != LoadState::SignedOut);
+    if (state == LoadState::Loading)
+        refreshButton->setText("Loading...");
+    connect(refreshButton, &QPushButton::clicked, this, &BudgetWrapped::reloadFromServer);
     topRow->addWidget(refreshButton);
 
     contentLayout->addLayout(topRow);
@@ -329,6 +386,29 @@ void BudgetWrapped::buildSlides()
         return n == 1 ? one : many;
     };
 
+    // Not loaded yet
+    if (state == LoadState::SignedOut) {
+        slides->addWidget(createSlide(
+            "1", "Budgy Wrapped",
+            "Sign in to see your Wrapped",
+            "Your monthly recap is built from your own transactions."));
+        return;
+    }
+    if (state == LoadState::Loading) {
+        slides->addWidget(createSlide(
+            "1", "Budgy Wrapped",
+            QString("Wrapping up your %1...").arg(month),
+            "Getting this month's transactions and budgets."));
+        return;
+    }
+    if (state == LoadState::Error) {
+        slides->addWidget(createSlide(
+            "over", "Budgy Wrapped",
+            QString("Couldn't load your %1 Wrapped").arg(month),
+            errorMessage + " Hit Refresh to try again."));
+        return;
+    }
+
     // Nothing to show yet
     if (!stats.hasTransactions) {
         slides->addWidget(createSlide(
@@ -341,25 +421,29 @@ void BudgetWrapped::buildSlides()
     const int days = qMax(1, QDate(data.year, data.month, 1).daysInMonth());
 
     // 1. Intro
+    QString introDetail = "Let's look back at where your money went this month. Hit Next to start.";
+    if (data.truncated)
+        introDetail += QString(" (Only your first %1 purchases are included.)")
+                           .arg(english.toString(stats.transactionCount));
     slides->addWidget(createSlide(
         "1", "Budgy Wrapped",
         QString("Your %1 Wrapped is here").arg(month),
-        "Let's look back at where your money went this month. Hit Next to start."));
+        introDetail));
 
     // 2. Total spent
     QString totalDetail = QString("That's about %1 a day.")
-                              .arg(formatCurrency(stats.totalSpent / days));
-    if (data.monthlyBudget > 0.0) {
+                              .arg(formatCurrency(qRound64(double(stats.totalSpentCents) / days)));
+    if (hasMonthlyBudget()) {
         if (stats.overMonthlyBudget)
             totalDetail += QString(" A little over your %1 budget.")
-                               .arg(formatCurrency(data.monthlyBudget));
+                               .arg(formatCurrency(data.monthlyBudgetCents));
         else
             totalDetail += QString(" And you still had %1 left in your budget. Nice.")
-                               .arg(formatCurrency(data.monthlyBudget - stats.totalSpent));
+                               .arg(formatCurrency(data.monthlyBudgetCents - stats.totalSpentCents));
     }
     slides->addWidget(createSlide(
         "2", "Total spent",
-        QString("You spent %1 in %2").arg(formatCurrency(stats.totalSpent), month),
+        QString("You spent %1 in %2").arg(formatCurrency(stats.totalSpentCents), month),
         totalDetail));
 
     // 3. Number of transactions
@@ -383,12 +467,12 @@ void BudgetWrapped::buildSlides()
     QStringList categoryLines;
     for (int i = 0; i < qMin(3, int(stats.topCategories.size())); ++i) {
         const CategoryTotal &c = stats.topCategories[i];
-        const double percent = stats.totalSpent > 0.0 ? c.spent / stats.totalSpent * 100.0 : 0.0;
+        const double percent = double(c.spentCents) / stats.totalSpentCents * 100.0;
         categoryLines << QString("<span style='color:%1;'>&#9679;</span>&nbsp; <b>#%2 %3</b>"
                                  "&nbsp;&nbsp;%4 &middot; %5%")
                              .arg(c.color)
                              .arg(i + 1)
-                             .arg(c.name.toHtmlEscaped(), formatCurrency(c.spent))
+                             .arg(c.name.toHtmlEscaped(), formatCurrency(c.spentCents))
                              .arg(percent, 0, 'f', 0);
     }
     slides->addWidget(createSlide(
@@ -405,11 +489,11 @@ void BudgetWrapped::buildSlides()
         spotDetail = QString("You went there %1 %2 and spent %3. They probably know your order by now.")
         .arg(top.visits)
             .arg(plural(top.visits, QString("time"), QString("times")))
-            .arg(formatCurrency(top.spent));
+            .arg(formatCurrency(top.spentCents));
     } else {
         spotDetail = QString("You spent %1 there. But your real favourite? %2, with %3 %4. "
                              "They probably know your order by now.")
-                         .arg(formatCurrency(top.spent), fave.name)
+                         .arg(formatCurrency(top.spentCents), fave.name)
                          .arg(fave.visits)
                          .arg(plural(fave.visits, QString("visit"), QString("visits")));
     }
@@ -423,10 +507,10 @@ void BudgetWrapped::buildSlides()
     const WrappedTransaction &small = stats.leastExpensive;
     slides->addWidget(createSlide(
         "6", "Biggest & smallest",
-        QString("Biggest splurge: %1 at %2").arg(formatCurrency(big.amount), big.merchant),
+        QString("Biggest splurge: %1 at %2").arg(formatCurrency(big.spentCents()), big.merchant),
         QString("That was on %1. Your smallest purchase was %2 at %3 on %4. Every little bit counts.")
             .arg(english.toString(big.date, "MMM d"),
-                 formatCurrency(small.amount),
+                 formatCurrency(small.spentCents()),
                  small.merchant,
                  english.toString(small.date, "MMM d"))));
 
@@ -436,15 +520,17 @@ void BudgetWrapped::buildSlides()
         slides->addWidget(createSlide(
             "good", "Budget check",
             "You stayed within every limit",
-            "Every limit you set in Budget & Goals held strong all month. That's a win."));
+            hasMonthlyBudget() || !data.categories.isEmpty()
+                ? "Every limit you set in Budget & Goals held strong all month. That's a win."
+                : "Set limits in Budget & Goals and next month's Wrapped will check them."));
     } else {
         QStringList overLines;
         for (const CategoryTotal &c : stats.overLimit) {
             overLines << QString("<b>%1</b>&nbsp;&nbsp;%2 of %3 (+%4)")
             .arg(c.name.toHtmlEscaped(),
-                 formatCurrency(c.spent),
-                 formatCurrency(c.limit),
-                 formatCurrency(c.spent - c.limit));
+                 formatCurrency(c.spentCents),
+                 formatCurrency(c.limitCents),
+                 formatCurrency(c.spentCents - c.limitCents));
         }
 
         const int overCount = stats.overLimit.size();
@@ -454,13 +540,15 @@ void BudgetWrapped::buildSlides()
                                      .arg(overCount)
                                      .arg(plural(overCount, QString("category"), QString("categories")));
 
-        QString detail = stats.overMonthlyBudget
-                             ? QString("Your total ended up %1 over your %2 monthly budget.")
-                                   .arg(formatCurrency(stats.totalSpent - data.monthlyBudget),
-                                        formatCurrency(data.monthlyBudget))
-                             : QString("But overall, you stayed under your %1 monthly budget.")
-                                   .arg(formatCurrency(data.monthlyBudget));
-        detail += " Next month's a fresh start.";
+        QString detail;
+        if (stats.overMonthlyBudget)
+            detail = QString("Your total ended up %1 over your %2 monthly budget. ")
+                         .arg(formatCurrency(stats.totalSpentCents - data.monthlyBudgetCents),
+                              formatCurrency(data.monthlyBudgetCents));
+        else if (hasMonthlyBudget())
+            detail = QString("But overall, you stayed under your %1 monthly budget. ")
+                         .arg(formatCurrency(data.monthlyBudgetCents));
+        detail += "Next month's a fresh start.";
 
         slides->addWidget(createSlide(
             "over", "Budget check", headline, detail,
@@ -554,12 +642,12 @@ QWidget *BudgetWrapped::createSummaryGrid()
         budgetValue = "Over monthly budget";
 
     const QList<QPair<QString, QString>> tiles = {
-        {"Total spent",       formatCurrency(stats.totalSpent)},
+        {"Total spent",       formatCurrency(stats.totalSpentCents)},
         {"Transactions",      QString::number(stats.transactionCount)},
         {"Top category",      stats.topCategories.isEmpty() ? QString("-") : stats.topCategories.first().name},
         {"Top spot",          stats.topMerchant.name},
-        {"Biggest purchase",  formatCurrency(stats.mostExpensive.amount) + " at " + stats.mostExpensive.merchant},
-        {"Smallest purchase", formatCurrency(stats.leastExpensive.amount) + " at " + stats.leastExpensive.merchant},
+        {"Biggest purchase",  formatCurrency(stats.mostExpensive.spentCents()) + " at " + stats.mostExpensive.merchant},
+        {"Smallest purchase", formatCurrency(stats.leastExpensive.spentCents()) + " at " + stats.leastExpensive.merchant},
         {"Most visited",      QString("%1 (%2 visits)").arg(stats.mostVisited.name).arg(stats.mostVisited.visits)},
         {"Budget check",      budgetValue}
     };
