@@ -124,7 +124,7 @@ void CreateAccount::handleCreateAccount()
         errorLabel->show();
         return;
     }
-    
+
     // Validate password length before contacting the backend
     int passwordLength = passwordInput->text().toUtf8().size();
 

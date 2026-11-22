@@ -15,18 +15,22 @@ class QLabel;
 class QShowEvent;
 
 
+// Money is kept as integer cents, the same as the API's amount_cents.
 struct WrappedTransaction
 {
-    QString merchant;
+    qint64 id = 0;
+    QString merchant;           // the transaction's name
     QString category;
-    double amount = 0.0;
+    qint64 amountCents = 0;     // signed: negative is spending, positive is income
     QDate date;
+
+    qint64 spentCents() const { return amountCents < 0 ? -amountCents : 0; }
 };
 
 struct WrappedCategoryBudget
 {
     QString name;
-    double limit = 0.0;
+    qint64 limitCents = 0;
     QString color;
 };
 
@@ -34,10 +38,13 @@ struct WrappedData
 {
     int year = 0;
     int month = 0;
-    double monthlyBudget = 0.0;
+    bool budgetConfigured = false;
+    qint64 monthlyBudgetCents = 0;
+    bool truncated = false;     // the server capped the month's rows
     QVector<WrappedCategoryBudget> categories;
     QVector<WrappedTransaction> transactions;
 
+    // Parses GET api/wrapped/details?month=YYYY-MM
     static WrappedData fromJson(const QJsonObject &json);
 };
 
@@ -48,35 +55,35 @@ class BudgetWrapped : public QWidget
 public:
     explicit BudgetWrapped(QWidget *parent = nullptr);
 
-    // Replace the page's data and redraw (call this from the backend code)
+    // Replace the page's data and redraw
     void setWrappedData(const WrappedData &newData);
 
     // Which month the Wrapped should show on a given day
     static QDate wrappedMonth(const QDate &today = QDate::currentDate());
 
-    // Fetch a month's Wrapped from the backend and redraw
-    void load(int year, int month);
-
-signals:
-    // Emitted when the user clicks Refresh
-    void refreshRequested(int year, int month);
+public slots:
+    // Fetch the current Wrapped month from the backend
+    void reloadFromServer();
+    void load(int year,int month);
 
 protected:
     void showEvent(QShowEvent *event) override;
 
 private:
+    enum class LoadState { SignedOut, Loading, Error, Ready };
+
     struct CategoryTotal
     {
         QString name;
-        double spent = 0.0;
-        double limit = 0.0;
+        qint64 spentCents = 0;
+        qint64 limitCents = 0;
         QString color;
     };
 
     struct MerchantTotal
     {
         QString name;
-        double spent = 0.0;
+        qint64 spentCents = 0;
         int visits = 0;
     };
 
@@ -84,8 +91,8 @@ private:
     struct WrappedStats
     {
         bool hasTransactions = false;
-        double totalSpent = 0.0;
-        int transactionCount = 0;
+        qint64 totalSpentCents = 0;
+        int transactionCount = 0;               // spending rows only
         QVector<CategoryTotal> topCategories;   // biggest first
         QVector<CategoryTotal> overLimit;       // categories over their limit
         bool overMonthlyBudget = false;
@@ -98,9 +105,11 @@ private:
     WrappedData data;
     WrappedStats stats;
     int currentSlide = 0;
-    bool loaded = false;        // true once the backend has answered
-    QString loadError;          // last load failure, shown as a slide
-    int pendingRequest = 0;     // ignore replies from older requests
+
+    LoadState state = LoadState::SignedOut;
+    QString errorMessage;
+    bool needsReload = true;     // load on next show
+    int requestSerial = 0;       // ignores replies to superseded requests
 
     QVBoxLayout *mainLayout = nullptr;
     QWidget *content = nullptr;
@@ -109,15 +118,16 @@ private:
     QPushButton *nextButton = nullptr;
     QVector<QLabel *> dots;
 
-    void clearData(const QDate& month);
+    void resetToMonth(const QDate &month, LoadState newState);
     WrappedStats computeStats() const;
+    bool hasMonthlyBudget() const;
 
     void setupUI();
     void refreshUI();
     void buildSlides();
     void goToSlide(int index);
 
-    QString formatCurrency(double amount) const;
+    QString formatCurrency(qint64 cents) const;
     QString monthName() const;
 
     QWidget *createSlide(const QString &theme,

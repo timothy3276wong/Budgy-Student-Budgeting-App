@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='budgy-sprint-') as temporary:
         for path in ['/','/app.js','/style.css','/api/health','/openapi.json']:request(path,user=None)
         contract=request('/openapi.json',user=None)
         assert contract==json.loads((source/'web/openapi.json').read_text())
-        assert sum(len(operations) for operations in contract['paths'].values())==39
+        assert sum(len(operations) for operations in contract['paths'].values())==40
         for path in ['/api/me','/api/transactions','/api/admin/users']:request(path,user=None,expected=401)
         request('/api/me',headers={'Authorization':'Bearer '+'a'*64},expected=401)
         request('/api/auth/login','POST',{'username':'alice','password':'incorrect'},user=None,expected=401)
@@ -152,6 +152,21 @@ with tempfile.TemporaryDirectory(prefix='budgy-sprint-') as temporary:
         request('/api/wrapped?month=2026-11',user=None,expected=401)
         stop();start()
         assert request('/api/finance?month=2026-11')==summary
+        # Budget Wrapped: every row of one month, date order, signed cents, per account.
+        wrapped=request('/api/wrapped/details?month=2026-11')
+        assert wrapped['budget_cents']==10000 and wrapped['budget_configured'] and not wrapped['truncated']
+        assert wrapped['categories']==[{'id':cat,'name':'Groceries','limit_cents':5000}]
+        assert [(t['name'],t['date'],t['amount_cents'],t['category_id'],t['category']) for t in wrapped['transactions']]==[
+            ('Existing data','2026-11-01',-100,None,'Uncategorized'),
+            ('Updated groceries','2026-11-06',-3200,cat,'Groceries'),
+            ('Pay','2026-11-06',12000,None,'Uncategorized')]
+        assert [t['name'] for t in request('/api/wrapped/details?month=2026-10')['transactions']]==['Prior month']
+        other=request('/api/wrapped/details?month=2026-11',user='bob')
+        assert not other['budget_configured'] and other['categories']==[]
+        assert [t['name'] for t in other['transactions']]==['Bob only']
+        for query in ['','?month=2026-13','?month=0000-01','?month=2026-1']:
+            request('/api/wrapped/details'+query,expected=400)
+        request('/api/wrapped/details?month=2026-11',user=None,expected=401)
         for row in [income,prior]:request(f"/api/transactions/{row['id']}",'DELETE',expected=204)
         # All downloaded teammate modules: persisted profiles, category PATCH,
         # legacy route compatibility, atomic budgets and Megan's real goal rules.
@@ -247,6 +262,17 @@ with tempfile.TemporaryDirectory(prefix='budgy-sprint-') as temporary:
         assert request(debt_path)==debt
         request(debt_path,'DELETE',expected=204);request(debt_path,expected=404)
         request(f"/api/debts/{negative['id']}",'DELETE',expected=204)
+        # The detailed view must signal a partial month at the exact row boundary.
+        with sqlite3.connect(database) as db:
+            db.executemany("INSERT INTO transactions(name,date,amount_cents,user_id) VALUES('Wrapped capacity fixture','2025-01-01',-1,'alice')",[()]*10000)
+        capacity=request('/api/wrapped/details?month=2025-01')
+        assert len(capacity['transactions'])==10000 and not capacity['truncated']
+        with sqlite3.connect(database) as db:
+            db.execute("INSERT INTO transactions(name,date,amount_cents,user_id) VALUES('Wrapped capacity fixture','2025-01-01',-1,'alice')")
+        capacity=request('/api/wrapped/details?month=2025-01')
+        assert len(capacity['transactions'])==10000 and capacity['truncated']
+        assert request('/api/wrapped/details?month=2025-01',user='bob')['transactions']==[]
+        with sqlite3.connect(database) as db:db.execute("DELETE FROM transactions WHERE user_id='alice' AND name='Wrapped capacity fixture' AND date='2025-01-01'")
         # Profile images live in the server database, never a per-computer path.
         import base64
         avatar_path='/api/profile/avatar'

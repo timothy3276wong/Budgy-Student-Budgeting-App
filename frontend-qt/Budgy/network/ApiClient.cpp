@@ -160,3 +160,7 @@ void ApiClient::setAvatar(const AvatarDraft& draft,QObject* context,Callback cal
     request("PUT","api/profile/avatar",{{"width",draft.width},{"height",draft.height},{"rgba_base64",QString::fromLatin1(draft.rgba.toBase64())}},context,std::move(callback));
 }
 void ApiClient::deleteAvatar(QObject* context,Callback callback){request("DELETE","api/profile/avatar",{},context,std::move(callback));}
+
+void ApiClient::getWrappedDetails(const QString& month,QObject* context,Callback callback){
+    request("GET","api/wrapped/details?month="+QString::fromLatin1(QUrl::toPercentEncoding(month)),{},context,std::move(callback));
+}

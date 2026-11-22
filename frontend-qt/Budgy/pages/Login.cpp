@@ -8,7 +8,7 @@
 // Creates the login page
 Login::Login(QWidget *parent)
     : QWidget(parent)
-{ 
+{
     setObjectName("authPage");
 
     // Center the authentication card

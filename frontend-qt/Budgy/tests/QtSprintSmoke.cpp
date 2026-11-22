@@ -229,6 +229,9 @@ private slots:
         courses->item(0,3)->setText("invalid");save->click();
         QTRY_VERIFY_WITH_TIMEOUT(status->text().contains("Invalid"),20000);QVERIFY(save->isEnabled());
         courses->item(0,3)->setText("2500.00");
+        auto* dashboard=window.findChild<Dashboard*>();QVERIFY(dashboard);
+        QTRY_COMPARE_WITH_TIMEOUT(dashboard->findChild<QLabel*>("dashboardTuitionValue")->text(),QString("$2500.00"),20000);
+        QTRY_COMPARE_WITH_TIMEOUT(dashboard->findChild<QLabel*>("dashboardGapValue")->text(),QString("Remaining gap: $2500.00"),20000);
         // Another device saves: the stale UI must show a conflict, not overwrite it.
         done=false;api->saveStudentHub(plan["years"].toArray(),1,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
         save->click();QTRY_VERIFY_WITH_TIMEOUT(status->text().contains("another device"),20000);QVERIFY(!save->isEnabled());
@@ -266,6 +269,7 @@ private slots:
         done=false;api->login(alice,password,this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
         const auto month=BudgetWrapped::wrappedMonth();
         done=false;api->createTransaction({"Wrapped test merchant",month,-2450,std::nullopt},this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
+        done=false;api->createTransaction({"Wrapped income excluded",month,99000,std::nullopt},this,finished);QTRY_VERIFY_WITH_TIMEOUT(done,20000);QVERIFY(failure.isEmpty());
         BudgetWrapped page;page.show();
         auto text=[&]{QString value;for(auto* label:page.findChildren<QLabel*>())if(label->isVisible())value+=label->text()+"\n";return value;};
         QTRY_VERIFY_WITH_TIMEOUT(text().contains("Wrapped is here"),20000);

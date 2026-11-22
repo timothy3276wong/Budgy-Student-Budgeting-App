@@ -304,5 +304,73 @@ public:
     checkSqlite(sqlite3_exec(db(), "COMMIT", nullptr, nullptr, nullptr));
     return out;
   }
+  // Budget Wrapped: the month's budgets plus every transaction dated in it.
+  static constexpr int kWrappedRowLimit = 10000;
+  crow::json::wvalue wrappedDetails(const std::string &user,
+                             const std::string &month) {
+    validateMonth(month);
+    checkSqlite(sqlite3_exec(db(), "BEGIN", nullptr, nullptr, nullptr));
+    crow::json::wvalue out;
+    out["month"] = month;
+    Statement limit(
+        db(),
+        "SELECT limit_cents FROM finance_budgets WHERE username=? AND month=?");
+    limit.bind(1, user);
+    limit.bind(2, month);
+    const bool configured = limit.next();
+    out["budget_configured"] = configured;
+    out["budget_cents"] = configured ? limit.integer(0) : 0;
+    Statement categories(
+        db(), "SELECT c.id,c.name,COALESCE(l.limit_cents,0) "
+              "FROM categories c JOIN finance_category_owners o ON "
+              "o.category_id=c.id "
+              "LEFT JOIN finance_category_limits l ON l.category_id=c.id AND "
+              "l.month=? WHERE o.username=? ORDER BY c.id");
+    categories.bind(1, month);
+    categories.bind(2, user);
+    crow::json::wvalue::list categoryRows;
+    while (categories.next()) {
+      crow::json::wvalue row;
+      row["id"] = categories.integer(0);
+      row["name"] = categories.text(1);
+      row["limit_cents"] = categories.integer(2);
+      categoryRows.push_back(std::move(row));
+    }
+    out["categories"] = std::move(categoryRows);
+    // ISO dates compare as text, so this range stays on the user/date index.
+    Statement rows(
+        db(), "SELECT t.id,t.name,t.date,t.amount_cents,t.category_id,"
+              "COALESCE(c.name,'Uncategorized') "
+              "FROM transactions t LEFT JOIN categories c ON c.id=t.category_id "
+              "WHERE t.user_id=? AND t.date>=? AND t.date<=? "
+              "ORDER BY t.date,t.id LIMIT ?");
+    rows.bind(1, user);
+    rows.bind(2, month + "-01");
+    rows.bind(3, month + "-31");
+    rows.bind(4, static_cast<std::int64_t>(kWrappedRowLimit + 1));
+    crow::json::wvalue::list transactions;
+    bool truncated = false;
+    while (rows.next()) {
+      if (static_cast<int>(transactions.size()) == kWrappedRowLimit) {
+        truncated = true;
+        break;
+      }
+      crow::json::wvalue row;
+      row["id"] = rows.integer(0);
+      row["name"] = rows.text(1);
+      row["date"] = rows.text(2);
+      row["amount_cents"] = rows.integer(3);
+      if (rows.isNull(4))
+        row["category_id"] = nullptr;
+      else
+        row["category_id"] = rows.integer(4);
+      row["category"] = rows.text(5);
+      transactions.push_back(std::move(row));
+    }
+    out["transactions"] = std::move(transactions);
+    out["truncated"] = truncated;
+    checkSqlite(sqlite3_exec(db(), "COMMIT", nullptr, nullptr, nullptr));
+    return out;
+  }
 };
 } // namespace budgy::finance

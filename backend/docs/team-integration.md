@@ -212,3 +212,38 @@ Verification: local/native CTest 8/8, 223 real HTTP assertions across 39 contrac
 operations, general client fixtures 9 passes, Wrapped fixtures 6, profile fixtures
 5, full actual Qt widget suite 6 (Qt counts include setup/cleanup). No synthetic
 accounts or pictures were uploaded to the live service during validation.
+
+## Branch review and Wrapped details — November 22
+
+Fetched every current remote branch. `main` had advanced to `2e13b09`, including
+Anna's `dashboard_edits` at `110d2fa`; these changes are retained. The only newer
+unmerged implementation is `yash_budget_wrapped` at `ce6f1dd`. Other heads are
+unchanged historical/adapted branches; their global/in-memory stores are not
+reintroduced. See `branch-review-20261122.json` for the reviewed heads.
+
+That branch's Wrapped response conflicts with the previously deployed response:
+its month is a string and amounts are signed ledger entries, including income.
+The updated page now calls `ApiClient::getWrappedDetails` / `/api/wrapped/details`.
+`getWrapped` / `/api/wrapped` retain the old response for installed clients. Both
+operations derive data from the same authenticated SQLite stores, with no schema
+or account changes. The new contract is 0.7.0 / 40 operations.
+
+The updated page retains signed integer-cent calculations and the teammate's
+styling/loading behavior, plus the integrated account-clearing, immediate hiding
+of old widgets, plain-text merchant labels, and explicit no-limit wording.
+A truncated month is shown as incomplete rather than claiming valid budget totals.
+Tests cover exactly 10,000 and 10,001 rows, income exclusion, ownership, legacy
+compatibility, delayed responses, profile persistence, and Dashboard tuition/gap.
+
+Deployment: `/opt/budgy-management/releases/20261122-wrapped-details` is active
+through the existing `budgy-debug.service`. A consistent database backup and
+service-user snapshot check preserved every table and row count. No schema,
+Nginx or other application changes were required; quick_check passed and all
+seven services remain active. Public HTTPS matches OpenAPI 0.7.0 and both Wrapped
+calls remain authenticated.
+
+Verification: 8 local/native backend suites, 234 HTTP assertions over all 40
+contract operations, 6 actual Qt-suite passes, 7 Wrapped-fixture passes, 9 client
+fixture passes and 5 profile-fixture passes (Qt totals include setup/cleanup).
+Windows runtime still requires a teammate's check. Routine tests used disposable
+local databases; no synthetic cloud account or financial record was created.

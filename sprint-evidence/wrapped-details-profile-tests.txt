@@ -1,0 +1,15 @@
+********* Start testing of ProfilePageTest *********
+Config: Using QtTest library 6.12.0, Qt 6.12.0 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 16.2.1 20260810), arch unknown
+PASS   : ProfilePageTest::initTestCase()
+PASS   : ProfilePageTest::oldAccountReplyCannotRestorePicture()
+QWARN  : ProfilePageTest::failedSaveIsNotDisplayedAsSaved() This plugin does not support propagateSizeHints()
+QWARN  : ProfilePageTest::failedSaveIsNotDisplayedAsSaved() This plugin does not support raise()
+QWARN  : ProfilePageTest::failedSaveIsNotDisplayedAsSaved() This plugin does not support grabbing the keyboard
+PASS   : ProfilePageTest::failedSaveIsNotDisplayedAsSaved()
+QWARN  : ProfilePageTest::expiredSessionClearsPicture() This plugin does not support propagateSizeHints()
+QWARN  : ProfilePageTest::expiredSessionClearsPicture() This plugin does not support raise()
+QWARN  : ProfilePageTest::expiredSessionClearsPicture() This plugin does not support grabbing the keyboard
+PASS   : ProfilePageTest::expiredSessionClearsPicture()
+PASS   : ProfilePageTest::cleanupTestCase()
+Totals: 5 passed, 0 failed, 0 skipped, 0 blacklisted, 613ms
+********* Finished testing of ProfilePageTest *********

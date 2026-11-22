@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Budgy C++ Backend",
-    "version": "0.6.0",
-    "description": "Authenticated C++ team backend. UTF-8 JSON; money in integer cents. Ownership comes only from bearer sessions, never client user IDs. Writes require X-Budgy-Request: 1 and Content-Type: application/json. Mutation limit 8192 bytes; student-hub plan limit 65536 bytes. Student plans use revision checks: reload after 409 before saving. Debt friends are labels, not access grants or transfers to another registered user. Login/register share 30 attempts/minute. Budget Wrapped adds an account-scoped GET /api/wrapped?month=YYYY-MM returning expense amounts as positive cents. Account avatars are stored in SQLite as canonical base64 RGBA pixels, at most 96x96. Avatar writes share the 64KiB plan limit; other writes retain 8KiB."
+    "version": "0.7.0",
+    "description": "Authenticated C++ team backend. UTF-8 JSON; money in integer cents. Ownership comes only from bearer sessions, never client user IDs. Writes require X-Budgy-Request: 1 and Content-Type: application/json. Mutation limit 8192 bytes; student-hub plan limit 65536 bytes. Student plans use revision checks: reload after 409 before saving. Debt friends are labels, not access grants or transfers to another registered user. Login/register share 30 attempts/minute. Budget Wrapped adds an account-scoped GET /api/wrapped?month=YYYY-MM returning expense amounts as positive cents. Account avatars are stored in SQLite as canonical base64 RGBA pixels, at most 96x96. Avatar writes share the 64KiB plan limit; other writes retain 8KiB. The updated Wrapped page uses /api/wrapped/details for signed transaction rows. The original /api/wrapped response is preserved."
   },
   "servers": [
     {
@@ -2384,6 +2384,62 @@
           }
         ]
       }
+    },
+    "/api/wrapped/details": {
+      "get": {
+        "operationId": "getWrappedDetails",
+        "summary": "getWrappedDetails",
+        "description": "Budget Wrapped for one calendar month: monthly and category limits plus every transaction dated in that month (signed amount_cents, oldest first). At most 10000 rows; truncated is true when more exist.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Include this ID when reporting a failure."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WrappedDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure. 400 invalid input; 401 sign-in required; 403 forbidden; 404 missing/inaccessible; 409 duplicate; 413 oversized; 429 auth rate limit; 500/503 service error. See error field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "description": "YYYY-MM; year 0000 is invalid."
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3452,6 +3508,103 @@
             }
           }
         }
+      },
+      "WrappedDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "description": "YYYY-MM; year 0000 is invalid."
+          },
+          "budget_configured": {
+            "type": "boolean"
+          },
+          "budget_cents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "limit_cents": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "limit_cents"
+              ]
+            }
+          },
+          "transactions": {
+            "type": "array",
+            "maxItems": 10000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "amount_cents": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": -999999999999,
+                  "maximum": 999999999999
+                },
+                "category_id": {
+                  "type": "integer",
+                  "format": "int64",
+                  "nullable": true
+                },
+                "category": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "date",
+                "amount_cents",
+                "category_id",
+                "category"
+              ]
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "month",
+          "budget_configured",
+          "budget_cents",
+          "categories",
+          "transactions",
+          "truncated"
+        ]
       }
     }
   }

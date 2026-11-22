@@ -19,8 +19,8 @@ class BudgetWrappedTest : public QObject {
     static QByteArray summary(const QString& user,const QString& month){
         const auto date=QDate::fromString(month+"-01",Qt::ISODate);
         QJsonArray rows;
-        if(user=="alice")rows.append(QJsonObject{{"merchant",marker(user)},{"category","Groceries"},{"amount_cents",2450},{"date",date.toString(Qt::ISODate)}});
-        return QJsonDocument(QJsonObject{{"year",date.year()},{"month",date.month()},{"monthly_budget_cents",10000},{"categories",QJsonArray{}},{"transactions",rows}}).toJson();
+        if(user=="alice")rows.append(QJsonObject{{"id",1},{"name",marker(user)},{"category","Groceries"},{"category_id",QJsonValue::Null},{"amount_cents",-2450},{"date",date.toString(Qt::ISODate)}});
+        return QJsonDocument(QJsonObject{{"month",month},{"budget_configured",true},{"budget_cents",10000},{"categories",QJsonArray{}},{"transactions",rows},{"truncated",false}}).toJson();
     }
     void login(const QString& user){
         loginDone=false;loginError.clear();
@@ -44,7 +44,7 @@ private slots:
                 const auto user=QJsonDocument::fromJson(req.body).object()["username"].toString();
                 Fixture::respond(socket,200,Fixture::session(user,QString(64,user=="alice"?'a':'b')));return;
             }
-            if(req.path.contains("/api/wrapped?")){
+            if(req.path.contains("/api/wrapped/details?")){
                 const auto user=req.headers.value("authorization").endsWith(QByteArray(64,'a'))?QString("alice"):QString("bob");
                 const auto month=QUrlQuery(QUrl("http://fixture"+QString::fromUtf8(req.path))).queryItemValue("month");
                 if(hold)pending.append({socket,user,month});else Fixture::respond(socket,200,summary(user,month));return;
@@ -70,14 +70,14 @@ private slots:
         for(auto* label:page.findChildren<QLabel*>("bwHeadline"))QCOMPARE(label->textFormat(),Qt::PlainText);
         api->logout();QVERIFY(!visibleText(page).contains("ALICE_PRIVATE"));QTRY_VERIFY(visibleText(page).contains("Sign in"));
         hold=true;login("bob");QTRY_VERIFY(loginDone);QVERIFY(loginError.isEmpty());QTRY_COMPARE(pending.size(),1);
-        QVERIFY(!visibleText(page).contains("ALICE_PRIVATE"));QVERIFY(visibleText(page).contains("Loading"));
+        QVERIFY(!visibleText(page).contains("ALICE_PRIVATE"));QVERIFY(visibleText(page).contains("Wrapping up"));
         reply(0);QTRY_VERIFY(visibleText(page).contains("No spending recorded"));QVERIFY(!visibleText(page).contains("ALICE_PRIVATE"));
     }
     void newerResponsesAndErrorsClearOldData(){
         login("alice");QTRY_VERIFY(loginDone);QVERIFY(loginError.isEmpty());BudgetWrapped page;page.show();
         QTRY_VERIFY(visibleText(page).contains("Wrapped is here"));next(page,4);QVERIFY(visibleText(page).contains("ALICE_PRIVATE"));
         hold=true;page.load(2026,8);page.load(2026,9);QTRY_COMPARE(pending.size(),2);
-        QVERIFY(!visibleText(page).contains("ALICE_PRIVATE"));QVERIFY(visibleText(page).contains("Loading"));
+        QVERIFY(!visibleText(page).contains("ALICE_PRIVATE"));QVERIFY(visibleText(page).contains("Wrapping up"));
         reply(1);QTRY_VERIFY(visibleText(page).contains("September"));QTRY_VERIFY(visibleText(page).contains("Wrapped is here"));
         reply(0);QTest::qWait(50);QVERIFY(visibleText(page).contains("September"));QVERIFY(!visibleText(page).contains("August"));
         page.load(2026,10);QTRY_COMPARE(pending.size(),3);reply(2,500,"{\"error\":\"fixture-unavailable\"}");
@@ -86,6 +86,14 @@ private slots:
         QTRY_VERIFY(visibleText(page).contains("Couldn't load"));QVERIFY(!visibleText(page).contains("ALICE_PRIVATE"));
         page.load(2026,10);QTRY_COMPARE(pending.size(),5);reply(4,401,"{\"error\":\"Session expired\"}");
         QTRY_VERIFY(!api->authenticated());QTRY_VERIFY(visibleText(page).contains("Sign in"));QVERIFY(!visibleText(page).contains("ALICE_PRIVATE"));
+    }
+    void partialMonthIsNotPresentedAsComplete(){
+        login("alice");QTRY_VERIFY(loginDone);QVERIFY(loginError.isEmpty());hold=true;BudgetWrapped page;page.show();
+        QTRY_COMPARE(pending.size(),1);
+        auto payload=QJsonDocument::fromJson(summary("alice",pending[0].month)).object();payload["truncated"]=true;
+        reply(0,200,QJsonDocument(payload).toJson());
+        QTRY_VERIFY(visibleText(page).contains("Month too large"));QVERIFY(!visibleText(page).contains("within every limit"));
+        QVERIFY(!visibleText(page).contains("Wrapped is here"));
     }
     void logoutDiscardsPendingReply(){
         login("alice");QTRY_VERIFY(loginDone);QVERIFY(loginError.isEmpty());hold=true;BudgetWrapped page;page.show();

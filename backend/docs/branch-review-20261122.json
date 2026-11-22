@@ -1,0 +1,139 @@
+{
+  "date": "2026-11-22",
+  "reviewed_against_main": "2e13b090886d9001db5ecb004510e9b70c1570aa",
+  "branches": [
+    {
+      "branch": "Frontend_Authentication_Pages",
+      "head": "7b7125fd23de935eca0b793968069993eb950b50",
+      "last_commit": "2026-10-13 19:29:11 -0400",
+      "subject": "edited the login/create account page codes/comments etc",
+      "review": "already in main history"
+    },
+    {
+      "branch": "Frontend_CSS_Reorganization",
+      "head": "866bc32d33bfc6b375a689c20e3d5c0f7e99d455",
+      "last_commit": "2026-10-11 15:03:14 -0400",
+      "subject": "reorganized the frontend .css files so that each page/compoenent has its own .css file",
+      "review": "already in main history"
+    },
+    {
+      "branch": "Frontend_Directory_Set_Up",
+      "head": "ef2e68b5c99274eca1f69879981998bbf4ef6c90",
+      "last_commit": "2026-10-04 22:14:13 -0400",
+      "subject": "Set up React/Vite frontend architecture with reusable layout, page routing, navigation, and the styling based on the figma",
+      "review": "historical/adapted source; no newer head since previous review"
+    },
+    {
+      "branch": "Megan_Goals_Backend",
+      "head": "b91d569c754192eb71b1769128661a08e191c871",
+      "last_commit": "2026-11-06 02:48:57 -0500",
+      "subject": "Goals front back end connection + creating a goal",
+      "review": "historical/adapted source; no newer head since previous review"
+    },
+    {
+      "branch": "QT_Frontend_Setup",
+      "head": "bd6141bcc25d9ecd148b38f977f897656195bdc8",
+      "last_commit": "2026-10-22 11:03:51 -0400",
+      "subject": "ignore qt build directories",
+      "review": "historical/adapted source; no newer head since previous review"
+    },
+    {
+      "branch": "Raman_Front",
+      "head": "f6d5f6e8f8966bcb32efc38bb92c5320ba2cd059",
+      "last_commit": "2026-11-11 19:18:57 -0500",
+      "subject": "Pushing code for MB friends debt page",
+      "review": "historical/adapted source; no newer head since previous review"
+    },
+    {
+      "branch": "backend-password-ep",
+      "head": "0f9fc5f968d675204cf2daeb71335e7fde7609cf",
+      "last_commit": "2026-10-08 14:36:27 -0400",
+      "subject": "JWT Token Addition to Backend",
+      "review": "historical/adapted source; no newer head since previous review"
+    },
+    {
+      "branch": "backend/server-db-breun",
+      "head": "b22b1aa3c8b65f92389f8516e170fed1a1640dfa",
+      "last_commit": "2026-10-24 07:13:03 -0400",
+      "subject": "Add C++ persistence demo, deployment checks and integration handoff",
+      "review": "historical/adapted source; no newer head since previous review"
+    },
+    {
+      "branch": "budget-goals",
+      "head": "892c6802c54a1c3a7e8bde89f2e656a3c4463bb9",
+      "last_commit": "2026-10-10 11:23:19 -0400",
+      "subject": "Budget Goals so far",
+      "review": "already in main history"
+    },
+    {
+      "branch": "dashboard_edits",
+      "head": "110d2faaf5d0f690a31f707a4763eaa17b3e6724",
+      "last_commit": "2026-11-20 15:14:47 -0500",
+      "subject": "edited dashboard connection to studenthub/some of the display settings + login errors",
+      "review": "already in main history"
+    },
+    {
+      "branch": "dashboard_frontend",
+      "head": "9b20c3b3e5e96dacfc7d2d6561c253dcaac2816c",
+      "last_commit": "2026-11-05 19:28:30 -0500",
+      "subject": "Ignore generated Qt build files",
+      "review": "historical/adapted source; no newer head since previous review"
+    },
+    {
+      "branch": "integration/team-server-breun",
+      "head": "7a3b6f5900e23def58b5ff1e984379e7f2980534",
+      "last_commit": "2026-11-16 04:21:41 -0500",
+      "subject": "Connect team Student Hub and debt pages through authenticated middleware",
+      "review": "already in main history"
+    },
+    {
+      "branch": "main",
+      "head": "2e13b090886d9001db5ecb004510e9b70c1570aa",
+      "last_commit": "2026-11-20 20:15:59 +0000",
+      "subject": "Merge branch 'dashboard_edits' into 'main'",
+      "review": "already in main history"
+    },
+    {
+      "branch": "sprint/qt-auth-breun",
+      "head": "c5e1adf254c554d0451d67a4a55ff3a051946976",
+      "last_commit": "2026-11-06 14:02:22 -0500",
+      "subject": "Add deployed C++ backend integration and portable Qt middleware demo",
+      "review": "already in main history"
+    },
+    {
+      "branch": "student_hub_frontend",
+      "head": "84ee9ec2ed8b0d6e93b1c0be5c16b206ba65f7e8",
+      "last_commit": "2026-11-11 18:57:15 -0500",
+      "subject": "implemntation of student hub",
+      "review": "already in main history"
+    },
+    {
+      "branch": "tim_budget_wrapped_backend",
+      "head": "18911549bf6b4493bfd573e18aeea1f4492bfd92",
+      "last_commit": "2026-11-20 01:59:16 +0000",
+      "subject": "Add Budget Wrapped backend and connect the Qt page",
+      "review": "already in main history"
+    },
+    {
+      "branch": "tokensystem-ep",
+      "head": "cb9c951657c6ff72ad3f47577fc2098aa36eae9c",
+      "last_commit": "2026-11-06 13:48:07 -0500",
+      "subject": "token system implemented",
+      "review": "historical/adapted source; no newer head since previous review"
+    },
+    {
+      "branch": "yash",
+      "head": "cbdddcb5bda94baa1454c0bc022e74dd99a36c1e",
+      "last_commit": "2026-11-06 21:30:50 -0500",
+      "subject": "Make Add Category and Edit Budget buttons work",
+      "review": "historical/adapted source; no newer head since previous review"
+    },
+    {
+      "branch": "yash_budget_wrapped",
+      "head": "ce6f1ddf64aba70c291b7c510621b104988c413e",
+      "last_commit": "2026-11-21 14:38:48 -0500",
+      "subject": "Connect Budget Wrapped to the backend",
+      "review": "integrated in this merge with compatible server adapter"
+    }
+  ]
+}

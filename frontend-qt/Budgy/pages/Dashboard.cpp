@@ -49,7 +49,7 @@ public:
 
     void setCategories(
         const QVector<Dashboard::CategorySpending> &items)
-    
+
     {
         categories = items;
         update();
@@ -77,7 +77,7 @@ protected:
 
         painter.setPen(Qt::NoPen);
 
-        if (total <= 0) { 
+        if (total <= 0) {
             painter.setBrush(QColor("#E5E7EB"));
             painter.drawEllipse(bounds);
         } else {
@@ -87,7 +87,7 @@ protected:
             for (int i = 0; i < categories.size(); ++i) {
                 const auto &category = categories[i];
 
-                int span = (i == categories.size() - 1) ? (360 * 16 - consumed) 
+                int span = (i == categories.size() - 1) ? (360 * 16 - consumed)
                     : qRound( qMax(0.0, category.amount)/ total * 360.0 * 16.0);
 
                 span = qMax(0, span);
@@ -158,7 +158,7 @@ void Dashboard::showEvent(QShowEvent *event) {
 }
 void Dashboard::reloadFromServer() {
 
-    if(!ApiClient::instance()->authenticated()) 
+    if(!ApiClient::instance()->authenticated())
         return;
     reloadDebtSummary();
 
@@ -166,7 +166,7 @@ void Dashboard::reloadFromServer() {
 
     ApiClient::instance()->getFinance(QDate::currentDate().toString("yyyy-MM"),this,
         [this](const QJsonValue& value,const QString& error) {
-            
+
             if(!error.isEmpty()) {
                 setDashboardData({});
                 backendStatus->setText(error);
@@ -177,7 +177,7 @@ void Dashboard::reloadFromServer() {
             data.metrics.bankBalance=obj["recorded_balance_cents"].toInteger()/100.0;
             data.metrics.income=obj["income_cents"].toInteger()/100.0;
             data.metrics.monthlyExpenses=obj["spent_cents"].toInteger()/100.0;
-            
+
             // Colour palette for budget categories
             const QStringList categoryColors = {
                 "#6D83FF",  // Blue
@@ -191,7 +191,7 @@ void Dashboard::reloadFromServer() {
             };
 
             int colorIndex = 0;
-            
+
             // Assign a different colour to each category
             for (const auto &entry : obj["categories"].toArray()) {
                 auto row = entry.toObject();
@@ -509,6 +509,8 @@ void Dashboard::setupUI()
         "dashSummaryTitle"
     );
 
+    tuitionValue->setObjectName("dashboardTuitionValue");
+    gapValue->setObjectName("dashboardGapValue");
     studentCard->layout()->addWidget(gapValue);
 
     grid->addWidget(studentCard, 1, 1);

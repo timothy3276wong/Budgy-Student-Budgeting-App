@@ -587,6 +587,13 @@ int main(int argc, char **argv) {
         return crow::response(store.save(owner,static_cast<int>(integerField(body,"width",1,96)),static_cast<int>(integerField(body,"height",1,96)),stringField(body,"rgba_base64")));
       });
     });
+    CROW_ROUTE(app, "/api/wrapped/details")([&](const crow::request &req) {
+      return authResponse([&] {
+        const auto *month = req.url_params.get("month");
+        return crow::response(budgy::finance::Store(database).wrappedDetails(
+            app.get_context<Guard>(req).user, month ? month : ""));
+      });
+    });
     CROW_ROUTE(app, "/api/wrapped")([&](const crow::request &req) {
       return authResponse([&] {
         const auto *month = req.url_params.get("month");
