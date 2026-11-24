@@ -336,6 +336,33 @@ void ProfileMenu::showAccountDetails()
             font-size: 12px;
         }
 
+        QPushButton#profileChangeEmailButton {
+            background-color: #f0efff;
+            color: #172554;
+            border: 1px solid #d7d5f8;
+            border-radius: 7px;
+            padding: 12px;
+            font-size: 14px;
+        }
+
+        QPushButton#profileChangeEmailButton:hover {
+            background-color: #e2dfff;
+        }
+
+        QPushButton#profileDeleteAccountButton {
+            background-color: #fff0f1;
+            color: #dc2626;
+            border: 1px solid #ffc7ce;
+            border-radius: 7px;
+            padding: 12px;
+            font-size: 14px;
+        }
+
+        QPushButton#profileDeleteAccountButton:hover {
+            background-color: #ffe1e5;
+            border-color: #f4a6b0;
+        }
+
         QPushButton#profileCloseButton {
             background-color: #172554;
             color: white;
@@ -378,12 +405,55 @@ void ProfileMenu::showAccountDetails()
     auto *name = new QLabel("Username: " + username);
     name->setObjectName("profileDetailsText");name->setTextFormat(Qt::PlainText);
 
-    auto *mail = new QLabel("Email: " + email);
+    auto *mail = new QLabel(
+        "Email: " + (email.isEmpty() ? "Not provided" : email)
+    );
     mail->setObjectName("profileDetailsText");mail->setTextFormat(Qt::PlainText);
     mail->setWordWrap(true);
 
     layout->addWidget(name);
     layout->addWidget(mail);
+
+    // Change email button
+    auto *changeEmailButton = new QPushButton("Change Email");
+    changeEmailButton->setObjectName("profileChangeEmailButton");
+    changeEmailButton->setCursor(Qt::PointingHandCursor);
+
+    layout->addWidget(changeEmailButton);
+
+    connect(changeEmailButton, &QPushButton::clicked,
+            &dialog, [this, &dialog, mail]() {
+
+        bool accepted = false;
+
+        QString newEmail = QInputDialog::getText(
+            &dialog,
+            "Change Email",
+            "Enter your new email address:",
+            QLineEdit::Normal,
+            email,
+            &accepted
+        ).trimmed();
+
+        if (!accepted)
+            return;
+
+        if (newEmail.isEmpty() ||
+            !newEmail.contains("@")) {
+
+            QMessageBox::warning(
+                &dialog,
+                "Invalid Email",
+                "Please enter a valid email address."
+            );
+            return;
+        }
+
+        //for now update email locally
+        setAccountInfo(username, newEmail);
+        mail->setText("Email: " + newEmail);
+
+    });
 
     // Backend placeholder
     auto *note = new QLabel(
@@ -393,6 +463,30 @@ void ProfileMenu::showAccountDetails()
     note->setWordWrap(true);
 
     layout->addWidget(note);
+
+    // Delete account button
+    auto *deleteAccountButton = new QPushButton("Delete Account");
+    deleteAccountButton->setObjectName("profileDeleteAccountButton");
+    deleteAccountButton->setCursor(Qt::PointingHandCursor);
+
+    layout->addWidget(deleteAccountButton);
+
+    connect(deleteAccountButton, &QPushButton::clicked,
+            &dialog, [&dialog]() {
+
+        auto response = QMessageBox::warning(
+            &dialog,
+            "Delete Account",
+            "Are you sure you want to delete your account?\n\n"
+            "This action cannot be undone.",
+            QMessageBox::Yes | QMessageBox::Cancel,
+            QMessageBox::Cancel
+        );
+
+        if (response != QMessageBox::Yes)
+            return;
+
+    });
 
     // Close button
     auto *closeButton = new QPushButton("Close");
