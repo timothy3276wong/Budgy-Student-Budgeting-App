@@ -153,7 +153,7 @@ BudgetGoals::BudgetGoals(QWidget *parent)
     : QWidget(parent)
 {
     setObjectName("budgetGoalsPage");
-
+    setAttribute(Qt::WA_StyledBackground, true);
     month=QDate::currentDate().toString("yyyy-MM");
     connect(ApiClient::instance(),&ApiClient::sessionChanged,this,[this]{
         categories.clear();goals.clear();monthlyBudget=0;loaded=false;backendMessage="Signed out";refreshUI();
@@ -295,7 +295,7 @@ void BudgetGoals::refreshUI()
     topRow->addStretch();
 
     QPushButton *pastMonths = new QPushButton("Past Months", content);
-    pastMonths->setObjectName("bgLightButton");
+    pastMonths->setObjectName("bgButton");
     connect(pastMonths,&QPushButton::clicked,this,[this]{bool ok=false;auto chosen=QInputDialog::getText(this,"Month","YYYY-MM",QLineEdit::Normal,month,&ok);if(ok && QDate::fromString(chosen+"-01",Qt::ISODate).isValid()){month=chosen;reloadFromServer();}});
 
     QPushButton *addCategory = new QPushButton("Add Category", content);
