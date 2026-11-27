@@ -93,3 +93,24 @@ QFrame#bgChart {
 #bgCategoryNote {
     font-size: 11px;
 }
+
+
+/* Light page background (stops Windows dark mode showing through) */
+QWidget#budgetGoalsPage {
+    background-color: #ececec;
+}
+
+/* Make the scroll area and its inner widgets see-through */
+#budgetGoalsPage QScrollArea {
+    background: transparent;
+    border: none;
+}
+#budgetGoalsPage QScrollArea > QWidget > QWidget,
+#bgContent {
+    background: transparent;
+}
+
+#budgetBackendStatus {
+    color: #111111;
+    font-size: 13px;
+}
