@@ -15,12 +15,13 @@ struct Transaction {
     double amount;
 };
 
-// Popup used to add a new transaction
+// Popup used to add a new transaction, or edit an existing one
 class AddTransactionModal : public QDialog {
     Q_OBJECT
 
 public:
-    explicit AddTransactionModal(const QJsonArray& categories, QWidget *parent = nullptr);
+    // Pass an existing transaction to open the popup in edit mode (pre-filled)
+    explicit AddTransactionModal(const QJsonArray& categories, QWidget *parent = nullptr, const Transaction *existing = nullptr);
     std::optional<qint64> selectedCategory() const;
     Transaction getNewTransaction() const;
 
@@ -35,6 +36,7 @@ private:
     QDateEdit *dateInput;
     QLabel *errorLabel;
     Transaction createdTx;
+    qint64 editingId = 0;   // 0 = adding a new transaction
 };
 
 // The Transactions page
@@ -48,6 +50,7 @@ private slots:
     void onSearchChanged(const QString &text);
     void onFilterClicked(const QString &category);
     void onOpenAddModal();
+    void onEditTransaction(qint64 txId);
     void onPrevPage();
     void onNextPage();
 

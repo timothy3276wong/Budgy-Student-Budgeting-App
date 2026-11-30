@@ -10,8 +10,9 @@
 #include <algorithm>
 #include <cmath>
 
-AddTransactionModal::AddTransactionModal(const QJsonArray& categories, QWidget *parent) : QDialog(parent) {
-    setWindowTitle("Add Transaction");
+AddTransactionModal::AddTransactionModal(const QJsonArray& categories, QWidget *parent, const Transaction *existing) : QDialog(parent) {
+    const bool isEdit = (existing != nullptr);
+    setWindowTitle(isEdit ? "Edit Transaction" : "Add Transaction");
     setModal(true);
     setFixedWidth(440);
     setObjectName("txModal");
@@ -20,7 +21,7 @@ AddTransactionModal::AddTransactionModal(const QJsonArray& categories, QWidget *
     mainLayout->setContentsMargins(24, 24, 24, 24);
     mainLayout->setSpacing(14);
 
-    QLabel *title = new QLabel("Add Transaction");
+    QLabel *title = new QLabel(isEdit ? "Edit Transaction" : "Add Transaction");
     title->setObjectName("modalTitle");
     mainLayout->addWidget(title);
 
@@ -111,7 +112,7 @@ AddTransactionModal::AddTransactionModal(const QJsonArray& categories, QWidget *
     cancelBtn->setObjectName("txBtnSecondary");
     cancelBtn->setCursor(Qt::PointingHandCursor);
 
-    QPushButton *addBtn = new QPushButton("Add");
+    QPushButton *addBtn = new QPushButton(isEdit ? "Save" : "Add");
     addBtn->setObjectName("modalAddBtn");
     addBtn->setCursor(Qt::PointingHandCursor);
 
@@ -121,6 +122,17 @@ AddTransactionModal::AddTransactionModal(const QJsonArray& categories, QWidget *
 
     connect(cancelBtn, &QPushButton::clicked, this, &QDialog::reject);
     connect(addBtn, &QPushButton::clicked, this, &AddTransactionModal::handleSubmit);
+
+    // Edit mode: pre-fill the form with the existing transaction's values
+    if (isEdit) {
+        editingId = existing->id;
+        nameInput->setText(existing->name);
+        typeSelect->setCurrentIndex(typeSelect->findData(existing->amount < 0 ? "expense" : "income"));
+        amountInput->setText(QString::number(std::abs(existing->amount), 'f', 2));
+        const int catIndex = categorySelect->findText(existing->category);
+        categorySelect->setCurrentIndex(catIndex >= 0 ? catIndex : 0);
+        dateInput->setDate(existing->date);
+    }
 }
 
 // Validates the form and builds the new transaction
@@ -142,7 +154,7 @@ void AddTransactionModal::handleSubmit() {
 
     // Income is positive; purchases are negative
     bool isIncome = (typeSelect->currentData().toString() == "income");
-    createdTx.id = 0;
+    createdTx.id = editingId;  // keeps the same id when editing
     createdTx.name = trimmedName;
     createdTx.category = categorySelect->currentText();
     createdTx.date = dateInput->date();
@@ -237,10 +249,12 @@ void Transactions::setupUi() {
     QLabel *hCat = new QLabel("Category");
     QLabel *hDate = new QLabel("Date");
     QLabel *hAmt = new QLabel("Amount");
+    QLabel *hEdit = new QLabel("");
     headLayout->addWidget(hTx, 24);
     headLayout->addWidget(hCat, 10);
     headLayout->addWidget(hDate, 11);
     headLayout->addWidget(hAmt, 10);
+    headLayout->addWidget(hEdit, 4);
     cardLayout->addWidget(headerRow);
 
     // Table Rows Container
@@ -405,6 +419,17 @@ void Transactions::refreshUI() {
             rowLayout->addWidget(dateLbl, 11);
             rowLayout->addWidget(amtLbl, 10);
 
+            // Edit button: opens the popup pre-filled with this transaction
+            QPushButton *editBtn = new QPushButton("Edit");
+            editBtn->setObjectName("txEditBtn");
+            editBtn->setCursor(Qt::PointingHandCursor);
+            editBtn->setProperty("transactionId", t.id);
+            editBtn->setEnabled(!busy);
+            connect(editBtn, &QPushButton::clicked, this, [this, txId]() {
+                onEditTransaction(txId);
+            });
+            rowLayout->addWidget(editBtn, 4);
+
             rowsContainerLayout->addWidget(rowFrame);
         }
     }
@@ -463,6 +488,29 @@ void Transactions::onOpenAddModal() {
         [this](const QJsonValue&,const QString& error){
             if(!error.isEmpty()){backendStatus->setText(error+" Reload before retrying.");return;}
             currentFilter="All";currentPage=1;reloadFromServer();
+        });
+}
+
+// Opens the popup in edit mode and saves the changes to the server
+void Transactions::onEditTransaction(qint64 txId) {
+    if (busy || !ApiClient::instance()->authenticated()) return;
+    auto it = std::find_if(transactions.begin(), transactions.end(),
+                           [txId](const Transaction &t) { return t.id == txId; });
+    if (it == transactions.end()) return;
+
+    const auto actionEpoch = epoch;
+    const Transaction existing = *it;  // copy: the list can reload while the popup is open
+    AddTransactionModal modal(categoryOptions, this, &existing);
+    modal.setStyleSheet(styleSheet());
+    if (modal.exec() != QDialog::Accepted || actionEpoch != epoch) return;
+
+    const auto row = modal.getNewTransaction();
+    setBusy(true);
+    backendStatus->setText("Saving changes...");
+    ApiClient::instance()->updateTransaction(txId, {row.name, row.date, qRound64(row.amount * 100), modal.selectedCategory()}, this,
+        [this](const QJsonValue&, const QString& error) {
+            if (!error.isEmpty()) { backendStatus->setText(error + " Reload before retrying."); return; }
+            reloadFromServer();
         });
 }
 
@@ -582,6 +630,21 @@ void Transactions::applyStyles() {
             color: #8a8a8a;
             font-size: 15px;
         }
+        QPushButton#txEditBtn {
+            background-color: #ece6f0;
+            color: #2b35d9;
+            border: none;
+            border-radius: 8px;
+            padding: 6px 14px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        QPushButton#txEditBtn:hover {
+            background-color: #ddd4e6;
+        }
+        QPushButton#txEditBtn:disabled {
+            color: #bdbdbd;
+        }
         QPushButton#txPagerBtn {
             background-color: #ffffff;
             border: 1px solid #e4e4e4;
@@ -657,6 +720,7 @@ std::optional<qint64> AddTransactionModal::selectedCategory() const {
 void Transactions::setBusy(bool value){
     busy=value;if(auto* add=findChild<QPushButton*>("txAddBtn"))add->setEnabled(!value && ApiClient::instance()->authenticated());
     for(auto* combo:findChildren<QComboBox*>())if(combo->property("transactionId").isValid())combo->setEnabled(!value);
+    for(auto* btn:findChildren<QPushButton*>("txEditBtn"))btn->setEnabled(!value);
 }
 void Transactions::rebuildFilters(){
     filterButtons.clear();

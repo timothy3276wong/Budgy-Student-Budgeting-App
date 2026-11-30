@@ -111,6 +111,13 @@ void ApiClient::createTransaction(const TransactionDraft& draft,QObject* context
          {"category_id",draft.categoryId ? QJsonValue(*draft.categoryId) : QJsonValue(QJsonValue::Null)}},
         context,std::move(callback));
 }
+void ApiClient::updateTransaction(qint64 id,const TransactionDraft& draft,QObject* context,Callback callback) {
+    request("PUT",QString("api/transactions/%1").arg(id),
+        {{"name",draft.name},{"date",draft.date.toString(Qt::ISODate)},
+         {"amount_cents",draft.amountCents},
+         {"category_id",draft.categoryId ? QJsonValue(*draft.categoryId) : QJsonValue(QJsonValue::Null)}},
+        context,std::move(callback));
+}
 void ApiClient::listTransactions(int limit,int offset,QObject* context,Callback callback) {
     request("GET",QString("api/transactions?limit=%1&offset=%2").arg(limit).arg(offset),{},context,std::move(callback));
 }
