@@ -294,7 +294,7 @@ QWidget *Dashboard::makeBudgetSection()
 
     layout->addWidget(
         makeSectionHeading(
-            "Monthly Budget Summary",
+            "Monthly Expense Summary",
             "budget-goals"
         )
     );
