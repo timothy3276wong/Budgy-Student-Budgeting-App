@@ -118,6 +118,9 @@ void ApiClient::updateTransaction(qint64 id,const TransactionDraft& draft,QObjec
          {"category_id",draft.categoryId ? QJsonValue(*draft.categoryId) : QJsonValue(QJsonValue::Null)}},
         context,std::move(callback));
 }
+void ApiClient::deleteTransaction(qint64 id,QObject* context,Callback callback) {
+    request("DELETE",QString("api/transactions/%1").arg(id),{},context,std::move(callback));
+}
 void ApiClient::listTransactions(int limit,int offset,QObject* context,Callback callback) {
     request("GET",QString("api/transactions?limit=%1&offset=%2").arg(limit).arg(offset),{},context,std::move(callback));
 }

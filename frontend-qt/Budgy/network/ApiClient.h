@@ -59,6 +59,8 @@ public:
     void createTransaction(const TransactionDraft& draft,QObject* context,Callback callback);
     // Replaces every field of an existing transaction (name, date, amount, category).
     void updateTransaction(qint64 id,const TransactionDraft& draft,QObject* context,Callback callback);
+    // Permanently deletes one of the signed-in user's transactions.
+    void deleteTransaction(qint64 id,QObject* context,Callback callback);
     void listTransactions(int limit,int offset,QObject* context,Callback callback);
     void getFinance(const QString& month,QObject* context,Callback callback);
     // Budget Wrapped for one YYYY-MM month (expenses in positive cents).

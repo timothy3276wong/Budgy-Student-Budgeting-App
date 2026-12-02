@@ -113,6 +113,28 @@ private slots:
         client.listTransactions(50,0,page,[&](const QJsonValue&,const QString&){delivered=true;});QTRY_VERIFY(pending);delete page;
         Fixture::respond(pending,200,"[]");QTest::qWait(30);QVERIFY(!delivered);
     }
+    void updateAndDeleteTransactionUseTheRecordPath() {
+        Fixture server;qputenv("BUDGY_API_BASE_URL",server.base());ApiClient client;QSignalSpy changed(&client,&ApiClient::dataChanged);
+        server.handler=[](QTcpSocket* socket,const Incoming& req) {
+            if(req.method=="DELETE") Fixture::respond(socket,204,{});
+            else Fixture::respond(socket,200,"{\"id\":42}");
+        };
+        bool done=false;QString failure;
+        client.updateTransaction(42,{"Groceries",QDate(2026,12,1),-2450,std::optional<qint64>(7)},this,
+            [&](const QJsonValue&,const QString& error){failure=error;done=true;});
+        QTRY_VERIFY(done);QVERIFY(failure.isEmpty());
+        QCOMPARE(server.requests.last().method,QByteArray("PUT"));
+        QCOMPARE(server.requests.last().path,QByteArray("/budgy-debug/api/transactions/42"));
+        const auto body=QJsonDocument::fromJson(server.requests.last().body).object();
+        QCOMPARE(body["name"].toString(),QString("Groceries"));QCOMPARE(body["date"].toString(),QString("2026-12-01"));
+        QCOMPARE(body["amount_cents"].toInteger(),qint64(-2450));QCOMPARE(body["category_id"].toInteger(),qint64(7));
+        done=false;
+        client.deleteTransaction(42,this,[&](const QJsonValue&,const QString& error){failure=error;done=true;});
+        QTRY_VERIFY(done);QVERIFY(failure.isEmpty());
+        QCOMPARE(server.requests.last().method,QByteArray("DELETE"));
+        QCOMPARE(server.requests.last().path,QByteArray("/budgy-debug/api/transactions/42"));
+        QCOMPARE(changed.count(),2);  // both writes tell the Dashboard and Transactions pages to reload
+    }
 };
 QTEST_GUILESS_MAIN(ApiClientTest)
 #include "ApiClientTest.moc"

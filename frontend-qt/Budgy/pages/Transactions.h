@@ -51,6 +51,7 @@ private slots:
     void onFilterClicked(const QString &category);
     void onOpenAddModal();
     void onEditTransaction(qint64 txId);
+    void onDeleteTransaction(qint64 txId);
     void onPrevPage();
     void onNextPage();
 

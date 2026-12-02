@@ -7,6 +7,7 @@
 #include <QFrame>
 #include <QStyle>
 #include <QListView>
+#include <QMessageBox>
 #include <algorithm>
 #include <cmath>
 
@@ -254,7 +255,7 @@ void Transactions::setupUi() {
     headLayout->addWidget(hCat, 10);
     headLayout->addWidget(hDate, 11);
     headLayout->addWidget(hAmt, 10);
-    headLayout->addWidget(hEdit, 4);
+    headLayout->addWidget(hEdit, 8);
     cardLayout->addWidget(headerRow);
 
     // Table Rows Container
@@ -430,6 +431,17 @@ void Transactions::refreshUI() {
             });
             rowLayout->addWidget(editBtn, 4);
 
+            // Delete button: asks for confirmation, then removes it on the server
+            QPushButton *deleteBtn = new QPushButton("Delete");
+            deleteBtn->setObjectName("txDeleteBtn");
+            deleteBtn->setCursor(Qt::PointingHandCursor);
+            deleteBtn->setProperty("transactionId", t.id);
+            deleteBtn->setEnabled(!busy);
+            connect(deleteBtn, &QPushButton::clicked, this, [this, txId]() {
+                onDeleteTransaction(txId);
+            });
+            rowLayout->addWidget(deleteBtn, 4);
+
             rowsContainerLayout->addWidget(rowFrame);
         }
     }
@@ -508,6 +520,29 @@ void Transactions::onEditTransaction(qint64 txId) {
     setBusy(true);
     backendStatus->setText("Saving changes...");
     ApiClient::instance()->updateTransaction(txId, {row.name, row.date, qRound64(row.amount * 100), modal.selectedCategory()}, this,
+        [this](const QJsonValue&, const QString& error) {
+            if (!error.isEmpty()) { backendStatus->setText(error + " Reload before retrying."); return; }
+            reloadFromServer();
+        });
+}
+
+// Confirms, then deletes the transaction on the server and reloads the list
+void Transactions::onDeleteTransaction(qint64 txId) {
+    if (busy || !ApiClient::instance()->authenticated()) return;
+    auto it = std::find_if(transactions.begin(), transactions.end(),
+                           [txId](const Transaction &t) { return t.id == txId; });
+    if (it == transactions.end()) return;
+
+    const auto actionEpoch = epoch;
+    const QString name = it->name;  // copy: the list can reload while the popup is open
+    const auto answer = QMessageBox::question(this, "Delete Transaction",
+        QString("Delete \"%1\"? This cannot be undone.").arg(name),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (answer != QMessageBox::Yes || actionEpoch != epoch) return;
+
+    setBusy(true);
+    backendStatus->setText("Deleting transaction...");
+    ApiClient::instance()->deleteTransaction(txId, this,
         [this](const QJsonValue&, const QString& error) {
             if (!error.isEmpty()) { backendStatus->setText(error + " Reload before retrying."); return; }
             reloadFromServer();
@@ -645,6 +680,21 @@ void Transactions::applyStyles() {
         QPushButton#txEditBtn:disabled {
             color: #bdbdbd;
         }
+        QPushButton#txDeleteBtn {
+            background-color: #fdecec;
+            color: #c62828;
+            border: none;
+            border-radius: 8px;
+            padding: 6px 14px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        QPushButton#txDeleteBtn:hover {
+            background-color: #f8d7d7;
+        }
+        QPushButton#txDeleteBtn:disabled {
+            color: #bdbdbd;
+        }
         QPushButton#txPagerBtn {
             background-color: #ffffff;
             border: 1px solid #e4e4e4;
@@ -721,6 +771,7 @@ void Transactions::setBusy(bool value){
     busy=value;if(auto* add=findChild<QPushButton*>("txAddBtn"))add->setEnabled(!value && ApiClient::instance()->authenticated());
     for(auto* combo:findChildren<QComboBox*>())if(combo->property("transactionId").isValid())combo->setEnabled(!value);
     for(auto* btn:findChildren<QPushButton*>("txEditBtn"))btn->setEnabled(!value);
+    for(auto* btn:findChildren<QPushButton*>("txDeleteBtn"))btn->setEnabled(!value);
 }
 void Transactions::rebuildFilters(){
     filterButtons.clear();
