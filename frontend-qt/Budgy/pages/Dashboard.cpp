@@ -336,8 +336,16 @@ QWidget *Dashboard::makeFinancesSection()
 
     layout->addWidget(
         makeSectionHeading(
-            "Student Finances",
+            "Student Finances Summary",
             "student-hub"
+        )
+    );
+
+    // Clarify that the dashboard includes all academic years
+    layout->addWidget(
+        makeLabel(
+            "Across all academic years",
+            "dashLegendText"
         )
     );
 
@@ -500,8 +508,17 @@ void Dashboard::setupUI()
 
     // Student finances summary card
     QWidget *studentCard = makeSummaryCard(
-        "Total Tuition & Fees", &tuitionValue
+        "Overall Tuition & Fees", &tuitionValue
     );
+
+    tuitionValue->setStyleSheet(
+        "color: #111111;"
+        "font-family: Consolas;"
+        "font-size: 23px;"
+        "background-color: transparent;"
+    );
+
+    tuitionValue->setMinimumHeight(30);
 
     // Display remaining funding gap below tuition
     gapValue = makeLabel(
@@ -509,9 +526,16 @@ void Dashboard::setupUI()
         "dashSummaryTitle"
     );
 
-    tuitionValue->setObjectName("dashboardTuitionValue");
-    gapValue->setObjectName("dashboardGapValue");
+    gapValue->setStyleSheet(
+        "color: #333333;"
+        "font-size: 12px;"
+        "background-color: transparent;"
+    );
+
+    gapValue->setMinimumHeight(18);
+
     studentCard->layout()->addWidget(gapValue);
+    studentCard->setMinimumHeight(110);
 
     grid->addWidget(studentCard, 1, 1);
 
@@ -615,7 +639,6 @@ void Dashboard::refreshUI()
 
     // Update money owed.
     clearLayout(debtsLayout);
-    debtsLayout->addWidget(new QLabel("Friends & Debts is not implemented yet."));
 
     for (const auto &item : currentData.debts) {
         auto *row = new QHBoxLayout;
